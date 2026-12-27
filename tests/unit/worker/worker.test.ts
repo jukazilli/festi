@@ -51,12 +51,22 @@ describe('Cloudflare Worker Festi (Fatia 2)', () => {
     }
   });
 
-  it('permite indexação com headers de segurança na home pública', async () => {
+  it('permite indexação com headers de segurança na home pública em produção', async () => {
     const res = await worker.fetch(new Request('https://festi.satortenet.com/'), {
       ASSETS: makeMockAssets(),
+      ENV_NAME: 'production',
     });
     expect(res.headers.get('X-Robots-Tag')).toBeNull();
     expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(res.headers.get('Content-Security-Policy')).toContain("default-src 'self'");
+  });
+
+  it('aplica noindex, nofollow na home pública em staging/local', async () => {
+    const res = await worker.fetch(new Request('https://festi-staging.smkahrun01.workers.dev/'), {
+      ASSETS: makeMockAssets(),
+      ENV_NAME: 'staging',
+    });
+    expect(res.headers.get('X-Robots-Tag')).toBe('noindex, nofollow');
+    expect(res.headers.get('X-Frame-Options')).toBe('DENY');
   });
 });

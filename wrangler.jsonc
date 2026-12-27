@@ -1,14 +1,29 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  "name": "festi-local-template",
+  "account_id": "6ca2864905349d134e36feff229ca022",
+  "name": "festi-staging",
   "main": "./worker/index.ts",
   "compatibility_date": "2026-12-26",
   "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
   "assets": {
     "directory": "./dist",
     "binding": "ASSETS",
     "not_found_handling": "404-page",
     "run_worker_first": [
+      "/",
+      "/calculadora-de-festa",
+      "/calculadora-de-festa/*",
+      "/blog",
+      "/blog/*",
+      "/convite",
+      "/convite/*",
       "/api/*",
       "/planejamento",
       "/planejamento/*",
@@ -22,9 +37,21 @@
       "/entrar/*"
     ]
   },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "220d92ed5b8e4de493d4e62bb4a50133"
+    }
+  ],
+  "services": [
+    {
+      "binding": "ACCOUNT_SERVICE",
+      "service": "satortenet-account"
+    }
+  ],
   "vars": {
     "PRODUCT_ID": "festi",
-    "ENV_NAME": "local",
+    "ENV_NAME": "staging",
     "ACCOUNT_URL": "https://account.satortenet.com",
     "HUB_URL": "https://satortenet.com"
   }

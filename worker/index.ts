@@ -123,9 +123,13 @@ export default {
       return withHeaders(assetResponse, PRIVATE_NOINDEX_HEADERS);
     }
 
-    return withHeaders(assetResponse, {
+    const publicHeaders: Record<string, string> = {
       ...SECURITY_HEADERS,
       'Referrer-Policy': 'strict-origin-when-cross-origin',
-    });
+    };
+    if ((env.ENV_NAME ?? 'local') !== 'production') {
+      publicHeaders['X-Robots-Tag'] = 'noindex, nofollow';
+    }
+    return withHeaders(assetResponse, publicHeaders);
   },
 };
