@@ -5,7 +5,7 @@
 | 0 | Git independente, fundação, recuperação do portfólio e inventário de infraestrutura | Concluído documentalmente |
 | 1 | Discovery específico, benchmark funcional, demanda, públicos, escopo e PRD | R01/R02/R03 entregues; E2 parcial, demanda ND, N=0; PRD e escopo aguardam aceite |
 | 2 | Regras, RF/RNF, ADRs, arquitetura e critérios de aceite | R03 candidato documentado; 10/10 aritmética isolada; aceite pendente |
-| 3 | Protótipo navegável UI/UX com estados e validação pelo titular | Pendente |
+| 3 | Protótipo navegável UI/UX com estados e validação pelo titular | R04 v01 entregue em revisão; 8 cenários browser passaram; aceite pendente |
 | 4 | Provisionamento staging, implementação incremental, regressão e segurança | Pendente de escopo e autorização |
 | 5 | Validação real, autorização de produção, DNS, catálogo e publicação | Pendente |
 | 6 | Aquisição e monetização, blog editorial e AdSense conforme políticas vigentes | Pendente |
@@ -20,4 +20,4 @@
 - Git: pequenas mudanças verificadas, não sobrescrever trabalhos de outros agentes. Nunca incluir dados pessoais, segredos ou arquivos de ambiente. Repo público.
 
 ## Próximo incremento
-[R02](research/rodada-02/README.md) concluída no escopo documental e testes públicos parciais. [R03](research/rodada-03/README.md) entregou PRD, RF/RNF, regras, IA/UX e QA candidatos. Aguardar aceite do escopo A1/A2 vs B condicional e autorização para prototipação R04. Validar demanda, usuários e coeficientes antes de engenharia/publicação. Não interpretar criação de repositório como autorização de lançamento.
+[R02](research/rodada-02/README.md) concluída no escopo documental e testes públicos parciais. [R03](research/rodada-03/README.md) entregou PRD, RF/RNF, regras, IA/UX e QA candidatos. R04 autorizado e [protótipo v01](design/prototypes/festi/v01/README.md) entregue para revisão. Aguardar aceite da UI/UX; A2/B/C e produção exigem autorização própria. Validar demanda, usuários e coeficientes antes de engenharia/publicação. Não interpretar criação de repositório como autorização de lançamento.
