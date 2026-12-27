@@ -79,8 +79,16 @@ export function AccountGateView({
           <span>festi.</span>
         </div>
 
-        <h1 style={{ fontSize: 'clamp(26px, 4vw, 34px)' }}>Sua próxima festa começa aqui.</h1>
-        <p>Crie uma conta em 2 minutos e use nossa ferramenta gratuitamente.</p>
+        <h1 style={{ fontSize: 'clamp(26px, 4vw, 34px)' }}>
+          {effectiveReturnTo.includes('participated')
+            ? 'Guarde seus convites na conta.'
+            : 'Sua próxima festa começa aqui.'}
+        </h1>
+        <p>
+          {effectiveReturnTo.includes('participated')
+            ? 'Entre ou crie sua conta gratuita para acessar seus convites e baixar seu QR Code a qualquer momento.'
+            : 'Crie uma conta em 2 minutos e use nossa ferramenta gratuitamente.'}
+        </p>
 
         {statusMessage && (
           <div className="alert alert--warn" role="alert" style={{ textAlign: 'left' }}>

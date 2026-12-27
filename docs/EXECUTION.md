@@ -132,3 +132,29 @@ Sem deploy, sem alteração de DNS, sem banco remoto, sem modificação em `juka
 - Callback SSO completo em staging ainda precisa de login real de um usuário (teste manual do titular).
 - Pass Wallet exige contas de emissor/credenciais (decisão e custo do titular).
 - Lista de presentes e `/casamento` ainda sem aba de wizard no mobile revisada visualmente em 390px.
+
+---
+
+## Registro de execução — Evolução UX R09 e Participações (27/12/2026)
+
+- Branch: `feat/festi-r09-ux-evolution` (a partir de `aea8de2`).
+- Documento de referência: [R09_UX_EVOLUTION.md](design/R09_UX_EVOLUTION.md).
+- Banco **staging** migrado até `005_festi_participations.sql` (`pnpm db:verify-rls`: **22/22 PASS**). Produção (`.env.production`), DNS `festi.satortenet.com` e `docs/design/prototypes/r08/` intocados.
+
+### Entregas principais
+- **Assistente guiado unificado (`EventWizardFlow.tsx`):** 5 etapas (`O evento` → `Cardápio` → `Compras e orçamento` → `Convite digital` → `Presentes e entrada`) reaproveitando calculadora e planejador em modo embutido, com botão explícito **"Pular esta etapa"** nas etapas opcionais (2–5), mantendo `/calculadora-de-festa`, `/lista-de-compras-e-orcamento` e `/planejamento` funcionais como ferramentas avulsas.
+- **Painel de evento limpo (`EventsApp.tsx`):** Action Hub com 1 tarefa mental por card e zero abas aninhadas; cada módulo abre uma tela focada com `← Voltar ao painel`; `Excluir evento` movido para dentro de `Editar dados`.
+- **Recepção dedicada (`ReceptionStaffApp.tsx`):** lançada diretamente pelo botão **`Iniciar recepção`** em `Meus eventos` ou no painel do evento (`/recepcao?eventId=<id>` modo anfitrião e `/recepcao?t=<staffToken>` modo equipe), com modais focados para `Convites QR`, `Link da equipe` e `Estornar`. Removido `AdmissionPanel.tsx` sem uso.
+- **Ícones reais e CSS uniforme de formulários:** substituídos emojis crus de temas de convite por ícones `lucide-react` (`ThemeIcon.tsx`); padronizados `input`, `select` (chevron SVG próprio, `appearance: none`) e `textarea` em `src/styles/global.css`. Auditoria de toque móvel confirmou `0` regras `:hover` fora de `@media (hover: hover) and (pointer: fine)`.
+- **Conversão de convidado para conta e `Meus eventos: Criei | Participei`:** após RSVP público sem login em `/convite`, card de CTA **"Guarde este convite em Meus eventos"** / vínculo automático (`participant_user_id` via `POST /api/v1/participations/claim` com bloqueio `409` contra apropriação indevida) e `GET /api/v1/participations`, separando `Meus eventos` nas abas **`Criei`** e **`Participei`** com acesso ao QR pass.
+
+### Evidências verificadas
+- `pnpm check`: **passou** (Prettier, ESLint 0 erros, `astro check` 83 arquivos 0 erros/warnings/hints, `tsc` app & worker, Vitest **13/13 arquivos & 57/57 testes**, Astro build **16 páginas**).
+- `pnpm test:e2e`: **14/14 testes Playwright + `axe-core` WCAG 2.2 AA PASS** (incluindo `role="progressbar"` em `.r7-progress` de `ReceptionStaffApp.tsx`).
+- Revisão visual em **13 screenshots** desktop (`1280px`) e mobile (`390px`) com **`diff=0` overflow horizontal** em todas as telas (`/eventos` `Criei`/`Participei`, Action Hub, Wizard Etapa 1, Convite/Temas, `/recepcao?eventId=...`, `/convite` pós-RSVP, `/presentes` e `/casamento` em 390px); ajustado alinhamento horizontal do ícone `<Camera />` no placeholder da recepção (`justifyItems: 'center'`).
+- Deploy staging (`festi-staging`, versão `5354bc35-00c4-4007-83b3-60267b511b74`) validado ao vivo:
+  - `GET /api/v1/health` → `200`, `slice: "r09-ux-participations"`, `db: "connected"`, `festiAppRole: true`, `ssoBound: true`, `persistence: "neon-rls"`.
+  - `GET /api/v1/participations` → `401`.
+  - `/recepcao`, `/convite`, `/presentes`, `/eventos` → `200`, `X-Robots-Tag: noindex, nofollow`, `Cache-Control: private, no-store`.
+  - `/casamento` → `200`, `X-Robots-Tag: noindex, nofollow`.
+- `docs/design/prototypes/r08/SHA256SUMS`: **11/11 íntegros** (`0` diff em `r08/`).

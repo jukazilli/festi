@@ -336,8 +336,58 @@ function createInMemoryInviteEnv(options: { readonly rateLimitMax?: number } = {
         return { rows: rows as unknown as R[], rowCount: rows.length };
       }
 
-      if (s.startsWith('INSERT INTO festi_event_audit_logs')) {
+      if (s.includes('INSERT INTO festi_event_audit_logs')) {
         return { rows: [], rowCount: 1 };
+      }
+
+      if (s.includes('claim_rsvp_participation')) {
+        const invDigest = String(params[0]);
+        const manDigest = String(params[1]);
+        const claimUid = String(params[2]);
+        const inv = Array.from(invites.values()).find((i) => i.token_digest === invDigest);
+        const grp = inv
+          ? Array.from(groups.values()).find(
+              (g) => g.event_id === inv.event_id && g.manage_token_digest === manDigest,
+            )
+          : undefined;
+        if (!grp) {
+          return { rows: [{ data: { ok: false, errorCode: 'not_found' } } as unknown as R] };
+        }
+        const withOwner = grp as StoredGroup & { participant_user_id?: string | null };
+        if (withOwner.participant_user_id && withOwner.participant_user_id !== claimUid) {
+          return { rows: [{ data: { ok: false, errorCode: 'already_claimed' } } as unknown as R] };
+        }
+        withOwner.participant_user_id = claimUid;
+        return { rows: [{ data: { ok: true, groupId: grp.id } } as unknown as R] };
+      }
+
+      if (s.includes('list_user_participations')) {
+        const reqUid = String(params[0]);
+        const list = Array.from(groups.values())
+          .filter(
+            (g) =>
+              (g as StoredGroup & { participant_user_id?: string | null }).participant_user_id ===
+              reqUid,
+          )
+          .map((g) => ({
+            groupId: g.id,
+            eventTitle: invites.get(g.event_id)?.title ?? 'Evento',
+            eventDate: invites.get(g.event_id)?.event_date ?? null,
+            location: invites.get(g.event_id)?.location ?? '',
+            eventType: 'Aniversário',
+            accessControlEnabled: false,
+            invitePublicToken: invites.get(g.event_id)?.public_token ?? null,
+            members: Array.from(guests.values())
+              .filter((gu) => gu.group_id === g.id)
+              .map((gu) => ({
+                id: gu.id,
+                name: gu.name,
+                ageGroup: gu.age_group === 'kid' ? 'kid' : 'adult',
+                status: gu.status === 'declined' ? 'declined' : 'confirmed',
+              })),
+            passes: [],
+          }));
+        return { rows: [{ data: list } as unknown as R] };
       }
 
       return { rows: [], rowCount: 0 };
@@ -541,5 +591,85 @@ describe('Worker API de Convites e RSVP (Fatia 3)', () => {
       env,
     );
     expect(r3.status).toBe(429);
+  });
+
+  it('vincula participação RSVP à conta do convidado, lista apenas seu grupo e bloqueia sequestro (409)', async () => {
+    const { env } = createInMemoryInviteEnv();
+
+    const createRes = await worker.fetch(
+      new Request(`https://festi.satortenet.com/api/v1/events/${EVENT_A}/invite`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://festi.satortenet.com',
+          Cookie: `__Host-satortenet_session=${SESS_A}`,
+        },
+        body: JSON.stringify({
+          title: 'Festa da Lia',
+          theme: 'party',
+          maxGuestsPerGroup: 4,
+        }),
+      }),
+      env,
+    );
+    const inviteToken = ((await createRes.json()) as { invite: { publicToken: string } }).invite
+      .publicToken;
+
+    const rsvpRes = await worker.fetch(
+      new Request(`https://festi.satortenet.com/api/v1/public/invites/${inviteToken}/rsvp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          members: [{ name: 'Bia convidada', ageGroup: 'adult', status: 'confirmed' }],
+        }),
+      }),
+      env,
+    );
+    const manageToken = ((await rsvpRes.json()) as { manageToken: string }).manageToken;
+
+    // User B reivindica participação
+    const claimB = await worker.fetch(
+      new Request('https://festi.satortenet.com/api/v1/participations/claim', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://festi.satortenet.com',
+          Cookie: `__Host-satortenet_session=${SESS_B}`,
+        },
+        body: JSON.stringify({ inviteToken, manageToken }),
+      }),
+      env,
+    );
+    expect(claimB.status).toBe(200);
+
+    // User A tenta sequestrar participação de B -> 409
+    const hijack = await worker.fetch(
+      new Request('https://festi.satortenet.com/api/v1/participations/claim', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://festi.satortenet.com',
+          Cookie: `__Host-satortenet_session=${SESS_A}`,
+        },
+        body: JSON.stringify({ inviteToken, manageToken }),
+      }),
+      env,
+    );
+    expect(hijack.status).toBe(409);
+
+    // User B vê sua participação
+    const listB = await worker.fetch(
+      new Request('https://festi.satortenet.com/api/v1/participations', {
+        headers: { Cookie: `__Host-satortenet_session=${SESS_B}` },
+      }),
+      env,
+    );
+    expect(listB.status).toBe(200);
+    const bodyB = (await listB.json()) as {
+      participations: Array<{ eventTitle: string; members: unknown[] }>;
+    };
+    expect(bodyB.participations).toHaveLength(1);
+    expect(bodyB.participations[0]?.eventTitle).toBe('Festa da Lia');
+    expect(bodyB.participations[0]?.members).toHaveLength(1);
   });
 });

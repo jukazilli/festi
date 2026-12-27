@@ -907,19 +907,76 @@ small,
 
 .field input,
 .field select,
-.field textarea {
+.field textarea,
+input:not([type='checkbox']):not([type='radio']):not([type='range']):not([type='hidden']),
+select,
+textarea {
   width: 100%;
   min-height: 46px;
   padding: 10px 13px;
   border-radius: 12px;
-  border: 1px solid #bfb3cf;
-  background: var(--white);
+  border: 1px solid #c9bddb;
+  background-color: var(--white);
   color: var(--ink);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.4;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
-.field textarea {
+input::placeholder,
+textarea::placeholder {
+  color: #7c708e;
+}
+
+input:not([type='checkbox']):not([type='radio']):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px rgba(115, 80, 182, 0.2);
+}
+
+input:disabled,
+select:disabled,
+textarea:disabled {
+  background-color: #f6f4fa;
+  color: #7c708e;
+  cursor: not-allowed;
+}
+
+select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 36px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%235b3d96' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  background-size: 16px;
+  cursor: pointer;
+}
+
+.field textarea,
+textarea {
   min-height: 88px;
   resize: vertical;
+}
+
+.control--sm {
+  width: auto;
+  min-height: 36px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  border-radius: 999px;
+}
+
+select.control--sm {
+  padding-right: 32px;
+  background-position: right 10px center;
+  background-size: 14px;
 }
 
 .field-hint {
@@ -2209,6 +2266,216 @@ small,
 @media (max-width: 760px) {
   .mod-wedding-tasks {
     grid-template-columns: 1fr;
+  }
+}
+
+/* R09 UX Evolution: Clean Action Hub, Stepper, Criei/Participei & Theme Icons */
+.r9-view-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #f5f1fb;
+  margin-bottom: 20px;
+}
+
+.r9-view-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 18px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--muted);
+  background: transparent;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.r9-view-tab[aria-selected='true'] {
+  background: var(--white);
+  color: var(--brand-dark);
+  box-shadow: 0 2px 8px rgba(48, 37, 68, 0.08);
+}
+
+.r9-view-tab:active {
+  transform: scale(0.98);
+}
+
+.r9-wizard-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.r9-stepper-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.r9-stepper-pill--active {
+  border-color: var(--brand);
+  background: var(--lav-soft);
+  color: var(--brand-dark);
+}
+
+.r9-stepper-pill--done {
+  border-color: #b7e6cc;
+  background: #e9f9f0;
+  color: #196443;
+}
+
+.r9-hub-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.r9-hub-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 20px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--white);
+  color: var(--ink);
+  text-decoration: none;
+  text-align: left;
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.12s ease;
+}
+
+.r9-hub-card:active {
+  transform: scale(0.99);
+}
+
+.r9-hub-card__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--lav-soft);
+  color: var(--brand-dark);
+}
+
+.r9-hub-card--mint .r9-hub-card__icon {
+  background: #e0f7ea;
+  color: #176b49;
+}
+
+.r9-hub-card__meta {
+  margin-top: auto;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--brand-dark);
+}
+
+.r9-event-card-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.r9-event-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.r9-theme-icon-badge {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.85);
+  color: var(--brand-dark);
+  box-shadow: 0 6px 16px rgba(43, 35, 61, 0.1);
+}
+
+.theme-night .r9-theme-icon-badge {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.r9-participation-card {
+  display: grid;
+  gap: 14px;
+}
+
+.r9-member-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.r9-member-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #f6f4fa;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.r9-account-cta-card {
+  display: grid;
+  gap: 10px;
+  text-align: center;
+  padding: 18px;
+  border-radius: 18px;
+  border: 1px solid #d5c4ee;
+  background: linear-gradient(145deg, #f4ecff, #eefbf4);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .r9-hub-card:hover {
+    border-color: #bc9de6;
+    box-shadow: 0 10px 24px rgba(93, 58, 151, 0.09);
+  }
+}
+
+@media (max-width: 820px) {
+  .r9-hub-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 540px) {
+  .r9-hub-grid {
+    grid-template-columns: 1fr;
+  }
+  .r9-event-card-actions {
+    width: 100%;
+  }
+  .r9-event-card-actions .btn {
+    flex: 1 1 auto;
   }
 }
 

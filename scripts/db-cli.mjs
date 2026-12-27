@@ -529,6 +529,50 @@ async function runVerifyRls(client) {
         const bWed = (await client.query('SELECT count(*)::int AS c FROM festi_wedding_plans')).rows[0].c;
         assertCheck('host_b_sees_zero_gifts_and_wedding', bGifts === 0 && bWed === 0);
       }
+
+      // 9. R09 / Migration 005: Participações ("Meus eventos -> Participei")
+      const hasPartFn = (
+        await client.query("SELECT to_regprocedure('public.claim_rsvp_participation(text,text,uuid)') AS f")
+      ).rows[0].f;
+      if (hasPartFn) {
+        const userC = '33333333-3333-4333-8333-333333333333';
+        await client.query(`SELECT set_config('app.current_user_id', $1, true)`, [userB]);
+        const claimB = (
+          await client.query('SELECT claim_rsvp_participation($1, $2, $3) AS data', [
+            tokenDigestA,
+            manageDigest1,
+            userB,
+          ])
+        ).rows[0].data;
+        const claimC = (
+          await client.query('SELECT claim_rsvp_participation($1, $2, $3) AS data', [
+            tokenDigestA,
+            manageDigest1,
+            userC,
+          ])
+        ).rows[0].data;
+        assertCheck(
+          'participation_claim_and_hijack_blocked',
+          claimB?.ok === true && claimC?.ok === false && claimC?.errorCode === 'already_claimed',
+        );
+
+        const listB = (
+          await client.query('SELECT list_user_participations($1) AS data', [userB])
+        ).rows[0].data;
+        const listC = (
+          await client.query('SELECT list_user_participations($1) AS data', [userC])
+        ).rows[0].data;
+        assertCheck(
+          'participation_list_isolated',
+          Array.isArray(listB) &&
+            listB.length === 1 &&
+            listB[0].eventTitle === 'Evento A' &&
+            Array.isArray(listB[0].members) &&
+            listB[0].members.length === 2 &&
+            Array.isArray(listC) &&
+            listC.length === 0,
+        );
+      }
     }
   } finally {
     await client.query('ROLLBACK');

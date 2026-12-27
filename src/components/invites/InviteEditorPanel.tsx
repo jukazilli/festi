@@ -14,12 +14,14 @@ import {
   saveRemoteInvite,
 } from '../../infrastructure/apiClient';
 import { InvitePreviewCard } from './InvitePreviewCard';
+import { ThemeIcon } from './ThemeIcon';
 
 interface InviteEditorPanelProps {
   readonly event: FestiEvent;
   readonly onUnauthorized: () => void;
   readonly onToast: (msg: string) => void;
-  readonly onOpenGuests: () => void;
+  readonly onOpenGuests?: () => void;
+  readonly onSkip?: () => void;
 }
 
 export function InviteEditorPanel({
@@ -27,6 +29,7 @@ export function InviteEditorPanel({
   onUnauthorized,
   onToast,
   onOpenGuests,
+  onSkip,
 }: InviteEditorPanelProps) {
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [loading, setLoading] = useState(true);
@@ -332,7 +335,11 @@ export function InviteEditorPanel({
                         onClick={() => setTheme(key)}
                       >
                         <span className={`theme-art theme-${key}`} aria-hidden="true">
-                          {meta.emoji}
+                          {key !== 'photo' ? (
+                            <span className="r9-theme-icon-badge">
+                              <ThemeIcon theme={key} size={22} />
+                            </span>
+                          ) : null}
                         </span>
                         <strong>{meta.label}</strong>
                         <small>{meta.subtitle}</small>
@@ -424,9 +431,15 @@ export function InviteEditorPanel({
                 </div>
 
                 <div className="actions-row">
-                  <button type="button" className="btn btn--outline btn--sm" onClick={onOpenGuests}>
-                    Ver lista de convidados
-                  </button>
+                  {onOpenGuests && (
+                    <button
+                      type="button"
+                      className="btn btn--outline btn--sm"
+                      onClick={onOpenGuests}
+                    >
+                      Ver lista de convidados
+                    </button>
+                  )}
                   {invite && (
                     <button
                       type="button"
@@ -456,17 +469,24 @@ export function InviteEditorPanel({
         </div>
 
         <div className="wizard-foot" style={{ marginTop: '20px' }}>
-          <button
-            type="button"
-            className="btn btn--outline btn--sm"
-            disabled={step === 0 || saving}
-            onClick={() => {
-              setError('');
-              setStep((cur) => (cur > 0 ? ((cur - 1) as 0 | 1 | 2) : 0));
-            }}
-          >
-            Voltar etapa
-          </button>
+          <div className="actions-row">
+            <button
+              type="button"
+              className="btn btn--outline btn--sm"
+              disabled={step === 0 || saving}
+              onClick={() => {
+                setError('');
+                setStep((cur) => (cur > 0 ? ((cur - 1) as 0 | 1 | 2) : 0));
+              }}
+            >
+              Voltar etapa
+            </button>
+            {onSkip && (
+              <button type="button" className="link-btn" onClick={onSkip}>
+                Pular convite
+              </button>
+            )}
+          </div>
           {step < 2 ? (
             <button type="button" className="btn btn--sm" disabled={saving} onClick={handleNext}>
               {saving ? 'Salvando...' : step === 1 ? 'Salvar e ver link' : 'Continuar'}

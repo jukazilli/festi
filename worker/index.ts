@@ -9,7 +9,11 @@ import {
 import { checkDbHealth, type DbEnv } from './db';
 import { handleEventsRequest } from './events';
 import { handleHostGiftsRequest, handlePublicGiftsRequest } from './gifts';
-import { handleHostInviteAndGuestRequest, handlePublicInviteRequest } from './invites';
+import {
+  handleHostInviteAndGuestRequest,
+  handleParticipationsRequest,
+  handlePublicInviteRequest,
+} from './invites';
 import { handleWeddingRequest } from './wedding';
 
 export interface AssetsBinding {
@@ -94,7 +98,7 @@ export default {
       return jsonResponse({
         ok: true,
         product: env.PRODUCT_ID ?? 'festi',
-        slice: '5-gifts-wedding',
+        slice: 'r09-ux-participations',
         env: env.ENV_NAME ?? 'local',
         db: health.db,
         festiAppRole: health.festiAppRole,
@@ -114,6 +118,11 @@ export default {
     }
     if (pathname === '/api/v1/auth/logout' && method === 'POST') {
       return handleAuthLogout(request, url, env, jsonResponse);
+    }
+
+    if (pathname.startsWith('/api/v1/participations')) {
+      const partResponse = await handleParticipationsRequest(request, url, env, jsonResponse);
+      if (partResponse) return partResponse;
     }
 
     if (pathname.startsWith('/api/v1/reception/')) {

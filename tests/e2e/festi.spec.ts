@@ -218,6 +218,14 @@ test.describe('Festi — Fatia 2 (Conta SSO, Multi-Eventos e Sincronização com
       });
     });
 
+    await page.route('**/api/v1/participations', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ participations: [] }),
+      });
+    });
+
     await page.route('**/api/v1/events', async (route) => {
       if (!authenticated) {
         await route.fulfill({
@@ -384,17 +392,24 @@ test.describe('Festi — Fatia 2 (Conta SSO, Multi-Eventos e Sincronização com
     await page.getByRole('button', { name: 'Adicionar Coxinha', exact: true }).click();
     await page.getByRole('button', { name: 'Continuar' }).click();
     await page.getByRole('button', { name: 'Ver meu resultado' }).click();
-    await page.getByRole('button', { name: 'Criar evento com este cardápio' }).click();
+    await page.getByRole('button', { name: 'Criar evento completo' }).click();
 
     await page.waitForURL('**/eventos?importDraft=1');
     await expect(page.getByText('Cardápio importado da calculadora')).toBeVisible();
-    await page.getByRole('button', { name: 'Salvar evento' }).click();
+    await page.getByRole('button', { name: 'Criar evento e continuar' }).click();
 
-    // 3. Painel do evento R08 com timeline ativa (Fatia 3/4/5)
-    await expect(page.getByRole('heading', { level: 2, name: 'Festa da Ana SSO' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Criar convite' }).first()).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Configurar QR' }).first()).toBeVisible();
-    await page.getByRole('link', { name: 'Abrir cardápio' }).click();
+    // Avança pelas etapas opcionais do assistente guiado R09 usando "Pular esta etapa"
+    await page.getByRole('button', { name: 'Pular esta etapa' }).click(); // compras
+    await page.getByRole('button', { name: 'Pular esta etapa' }).click(); // convite
+    await page.getByRole('button', { name: 'Concluir e abrir painel' }).click();
+
+    // 3. Painel limpo R09 (Action Hub sem abas aninhadas)
+    await expect(page.getByRole('heading', { level: 1, name: 'Festa da Ana SSO' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Iniciar recepção' }).first()).toHaveAttribute(
+      'href',
+      /\/recepcao\?eventId=33333333-3333-4333-8333-333333333333/,
+    );
+    await page.getByRole('link', { name: /Cardápio e compras/ }).click();
 
     // 4. Planejador vinculado ao evento: salvar OK -> conflito 409 -> sessão expirada 401
     await page.waitForURL('**/planejamento?eventId=33333333-3333-4333-8333-333333333333');
@@ -534,11 +549,27 @@ test.describe('Festi — Fatia 3 (Convites R08, RSVP público sem login, Convida
       });
     });
 
+    await page.route('**/api/v1/participations', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ participations: [] }),
+      });
+    });
+
     await page.route('**/api/v1/events', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ events: [eventData] }),
+      });
+    });
+
+    await page.route('**/api/v1/participations', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ participations: [] }),
       });
     });
 
@@ -754,6 +785,7 @@ test.describe('Festi — Fatia 3 (Convites R08, RSVP público sem login, Convida
     await page.getByRole('button', { name: 'Confirmar presença' }).click();
     await expect(page.getByText('Resposta registrada!')).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`#g=${manageToken}`));
+    await expect(page.getByRole('button', { name: /Guardar em Meus eventos/ })).toBeVisible();
 
     // Auditoria axe-core na página pública /convite
     const pubAxe = await new AxeBuilder({ page })
@@ -1038,6 +1070,111 @@ test.describe('Festi — Fatia 4 e Fatia 5 (Recepção QR, Presentes, Casamento 
     await page.getByRole('button', { name: 'Registrar' }).click();
     await expect(page.getByText('Entrada autorizada!')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Estornar' })).toBeVisible();
+
+    const axeRes = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      axeRes.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'),
+    ).toEqual([]);
+  });
+
+  test('Meus eventos R09: abas Criei e Participei + Iniciar recepção direto do card', async ({
+    page,
+  }) => {
+    const evId = '55555555-5555-4555-8555-555555555555';
+    await page.route('**/api/v1/auth/me', (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          authenticated: true,
+          ssoConfigured: true,
+          user: {
+            id: '11111111-1111-4111-8111-111111111111',
+            email: 'ana@example.com',
+            displayName: 'Ana',
+            emailVerified: true,
+          },
+        }),
+      }),
+    );
+    await page.route('**/api/v1/events', (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          events: [
+            {
+              id: evId,
+              kind: 'party',
+              title: 'Churrasco da Ana',
+              eventType: 'Churrasco',
+              eventDate: '2027-04-12',
+              rsvpDeadline: null,
+              timezone: 'America/Sao_Paulo',
+              location: 'Quintal',
+              estimatedAdults: 20,
+              estimatedKids: 4,
+              accessControlEnabled: true,
+              status: 'active',
+              version: 1,
+              createdAt: '2026-12-27T12:00:00Z',
+              updatedAt: '2026-12-27T12:00:00Z',
+              hasPlan: true,
+              planVersion: 2,
+            },
+          ],
+        }),
+      }),
+    );
+    await page.route('**/api/v1/participations', (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          participations: [
+            {
+              groupId: 'grp-p1',
+              eventTitle: 'Aniversário do Pedro',
+              eventDate: '2027-05-03',
+              location: 'Salão Sol',
+              eventType: 'Aniversário',
+              accessControlEnabled: true,
+              invitePublicToken: 'festi_e2e_pedro_invite_token_123456',
+              members: [{ id: 'm1', name: 'Ana', ageGroup: 'adult', status: 'confirmed' }],
+              passes: [
+                {
+                  guestId: 'm1',
+                  guestName: 'Ana',
+                  publicToken: 'festi_e2e_pass_token_1234567890',
+                  eventTitle: 'Aniversário do Pedro',
+                  eventDate: '2027-05-03',
+                  location: 'Salão Sol',
+                  checkedInAt: null,
+                },
+              ],
+            },
+          ],
+        }),
+      }),
+    );
+
+    await page.goto('/eventos');
+    await expect(page.getByRole('tab', { name: 'Criei (1)' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.getByRole('link', { name: 'Iniciar recepção' })).toHaveAttribute(
+      'href',
+      `/recepcao?eventId=${evId}`,
+    );
+
+    await page.getByRole('tab', { name: 'Participei (1)' }).click();
+    await expect(page.getByText('Aniversário do Pedro')).toBeVisible();
+    await page.getByRole('button', { name: 'Ver meu convite / QR' }).click();
+    await expect(page.getByRole('dialog')).toContainText('festi_e2e_pass_token_1234567890');
+    await page.getByRole('button', { name: 'Fechar' }).click();
 
     const axeRes = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])

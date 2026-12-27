@@ -1,9 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Plus, Trash2 } from 'lucide-react';
+import { Check, Copy, Plus, Ticket, Trash2, UserPlus } from 'lucide-react';
 import type { AccessPass } from '../../domain/admission';
 import type { PublicInviteView, PublicRsvpMemberInput } from '../../domain/invites';
 import { createId } from '../../domain/planning';
-import { fetchPublicInvite, submitPublicRsvp } from '../../infrastructure/apiClient';
+import {
+  claimRsvpParticipation,
+  fetchAuthMe,
+  fetchPublicInvite,
+  submitPublicRsvp,
+} from '../../infrastructure/apiClient';
+import { savePendingParticipationClaim } from '../../infrastructure/localDraftStore';
 import { QrPassCard } from '../admission/QrPassCard';
 import { InvitePreviewCard } from './InvitePreviewCard';
 
@@ -24,6 +30,30 @@ export function PublicInviteApp() {
   const [ownPasses, setOwnPasses] = useState<readonly AccessPass[]>([]);
   const [receiptUrl, setReceiptUrl] = useState('');
   const [copied, setCopied] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [claimState, setClaimState] = useState<'idle' | 'saving' | 'done' | 'error'>('idle');
+
+  useEffect(() => {
+    fetchAuthMe().then((res) => {
+      if (res.ok && res.value.authenticated) setIsAuthenticated(true);
+    });
+  }, []);
+
+  async function handleSaveToAccount() {
+    if (!token || !groupToken) return;
+    if (!isAuthenticated) {
+      savePendingParticipationClaim({ inviteToken: token, manageToken: groupToken });
+      window.location.href = '/entrar?returnTo=%2Feventos%3Fview%3Dparticipated';
+      return;
+    }
+    setClaimState('saving');
+    const res = await claimRsvpParticipation({ inviteToken: token, manageToken: groupToken });
+    if (res.ok) {
+      setClaimState('done');
+    } else {
+      setClaimState('error');
+    }
+  }
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -337,14 +367,6 @@ export function PublicInviteApp() {
                     value={m.name}
                     onChange={(e) => updateMember(idx, { name: e.target.value })}
                     placeholder={idx === 0 ? 'Escreva seu nome' : 'Nome do acompanhante'}
-                    style={{
-                      width: '100%',
-                      minHeight: '42px',
-                      padding: '8px 12px',
-                      borderRadius: '10px',
-                      border: '1px solid #bfb3cf',
-                      background: '#fff',
-                    }}
                   />
                   <div className="stack" style={{ gap: '6px' }}>
                     <div
@@ -418,6 +440,57 @@ export function PublicInviteApp() {
             </form>
           )}
         </InvitePreviewCard>
+
+        {submitted && groupToken && (
+          <div className="r9-account-cta-card" style={{ marginTop: '18px' }}>
+            <div
+              style={{
+                display: 'inline-flex',
+                justifyContent: 'center',
+                color: 'var(--brand-dark)',
+              }}
+            >
+              {ownPasses.length > 0 ? (
+                <Ticket size={24} aria-hidden="true" />
+              ) : (
+                <UserPlus size={24} aria-hidden="true" />
+              )}
+            </div>
+            <h2 style={{ fontSize: '19px' }}>
+              {isAuthenticated
+                ? 'Guarde este convite em Meus eventos'
+                : 'Crie sua conta e baixe seu convite'}
+            </h2>
+            <p className="small">
+              {isAuthenticated
+                ? 'Acesse sua resposta e seu QR Code na aba Participei sempre que precisar.'
+                : 'Crie uma conta gratuita no Festi para guardar este convite e baixar seu QR Code sem perder o link.'}
+            </p>
+            {claimState === 'done' ? (
+              <a className="btn btn--mint btn--sm" href="/eventos?view=participated">
+                Ver em Meus eventos
+              </a>
+            ) : (
+              <button
+                type="button"
+                className="btn btn--sm"
+                disabled={claimState === 'saving'}
+                onClick={handleSaveToAccount}
+              >
+                {claimState === 'saving'
+                  ? 'Salvando...'
+                  : isAuthenticated
+                    ? 'Guardar em Meus eventos'
+                    : 'Criar conta e guardar convite'}
+              </button>
+            )}
+            {claimState === 'error' && (
+              <small style={{ color: 'var(--danger)' }}>
+                Não foi possível vincular agora. Use o link privado acima.
+              </small>
+            )}
+          </div>
+        )}
 
         {submitted && ownPasses.length > 0 && (
           <section

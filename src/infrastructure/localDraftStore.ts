@@ -266,3 +266,45 @@ export function consumeSessionHandoff(
     return null;
   }
 }
+
+const PENDING_CLAIM_KEY = 'festi.pending_claim.v1';
+
+export interface PendingParticipationClaim {
+  readonly inviteToken: string;
+  readonly manageToken: string;
+}
+
+export function savePendingParticipationClaim(
+  claim: PendingParticipationClaim,
+  storage: StorageLike | null = getDefaultLocalStorage(),
+): boolean {
+  if (!storage) return false;
+  try {
+    storage.setItem(PENDING_CLAIM_KEY, JSON.stringify(claim));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function consumePendingParticipationClaim(
+  storage: StorageLike | null = getDefaultLocalStorage(),
+): PendingParticipationClaim | null {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(PENDING_CLAIM_KEY);
+    if (!raw) return null;
+    storage.removeItem(PENDING_CLAIM_KEY);
+    const parsed = JSON.parse(raw) as Partial<PendingParticipationClaim>;
+    if (
+      !parsed ||
+      typeof parsed.inviteToken !== 'string' ||
+      typeof parsed.manageToken !== 'string'
+    ) {
+      return null;
+    }
+    return { inviteToken: parsed.inviteToken, manageToken: parsed.manageToken };
+  } catch {
+    return null;
+  }
+}

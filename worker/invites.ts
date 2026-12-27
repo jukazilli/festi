@@ -800,3 +800,87 @@ export async function handlePublicInviteRequest(
     return jsonFn({ error: 'Erro interno ao processar convite.' }, 500);
   }
 }
+
+export async function handleParticipationsRequest(
+  request: Request,
+  url: URL,
+  env: InvitesEnv,
+  jsonFn: JsonFn,
+): Promise<Response | null> {
+  const { pathname } = url;
+  const { method } = request;
+
+  if (pathname !== '/api/v1/participations' && pathname !== '/api/v1/participations/claim') {
+    return null;
+  }
+
+  const auth = await requireUser(request, env, jsonFn);
+  if ('response' in auth) return auth.response;
+  const { user } = auth;
+
+  if (method !== 'GET') {
+    const csrfError = assertSameOrigin(request, url, jsonFn);
+    if (csrfError) return csrfError;
+  }
+
+  try {
+    if (pathname === '/api/v1/participations' && method === 'GET') {
+      const participations = await withUserTransaction(env, user.id, async (client) => {
+        const res = await client.query<{ data: unknown }>(
+          'SELECT list_user_participations($1) AS data',
+          [user.id],
+        );
+        return Array.isArray(res.rows[0]?.data) ? res.rows[0].data : [];
+      });
+      return jsonFn({ participations });
+    }
+
+    if (pathname === '/api/v1/participations/claim' && method === 'POST') {
+      const parsedBody = await readJsonBody(request, jsonFn);
+      if (!parsedBody.ok) return parsedBody.response;
+      if (!parsedBody.data || typeof parsedBody.data !== 'object') {
+        return jsonFn({ error: 'Dados inválidos.' }, 400);
+      }
+      const rec = parsedBody.data as Record<string, unknown>;
+      const inviteToken = typeof rec.inviteToken === 'string' ? rec.inviteToken.trim() : '';
+      const manageToken = typeof rec.manageToken === 'string' ? rec.manageToken.trim() : '';
+
+      if (!TOKEN_FORMAT.test(inviteToken) || !TOKEN_FORMAT.test(manageToken)) {
+        return jsonFn({ error: 'Tokens de convite inválidos.' }, 422);
+      }
+
+      const inviteDigest = await sha256Base64Url(inviteToken);
+      const manageDigest = await sha256Base64Url(manageToken);
+
+      const claimRes = await withUserTransaction(env, user.id, async (client) => {
+        const res = await client.query<{
+          data: { ok: boolean; errorCode?: string; groupId?: string };
+        }>('SELECT claim_rsvp_participation($1, $2, $3) AS data', [
+          inviteDigest,
+          manageDigest,
+          user.id,
+        ]);
+        return res.rows[0]?.data ?? { ok: false, errorCode: 'unknown' };
+      });
+
+      if (!claimRes.ok) {
+        if (claimRes.errorCode === 'already_claimed') {
+          return jsonFn({ error: 'Esta confirmação já está vinculada a outra conta.' }, 409);
+        }
+        return jsonFn({ error: 'Confirmação ou convite não encontrado.' }, 404);
+      }
+      return jsonFn({ ok: true, groupId: claimRes.groupId });
+    }
+
+    return jsonFn({ error: 'Método não permitido.' }, 405);
+  } catch (err) {
+    console.error(
+      JSON.stringify({
+        event: 'festi_participations_error',
+        path: pathname,
+        code: err instanceof Error ? err.message : 'unknown',
+      }),
+    );
+    return jsonFn({ error: 'Erro interno ao consultar participações.' }, 500);
+  }
+}

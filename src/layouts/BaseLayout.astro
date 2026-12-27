@@ -7,7 +7,7 @@ interface Props {
   description: string;
   noindex?: boolean;
   canonicalPath?: string;
-  activeNav?: 'home' | 'calc' | 'planner' | 'saved' | 'events' | 'blog';
+  activeNav?: 'home' | 'calc' | 'planner' | 'saved' | 'events' | 'wedding' | 'blog';
   showNotice?: boolean;
   noticeText?: string;
 }
@@ -74,6 +74,13 @@ const canonicalUrl = new URL(
         <nav class="nav-links" aria-label="Navegação principal">
           <a
             class="nav-link"
+            href="/eventos"
+            aria-current={activeNav === 'events' ? 'page' : undefined}
+          >
+            Meus eventos
+          </a>
+          <a
+            class="nav-link"
             href="/calculadora-de-festa"
             aria-current={activeNav === 'calc' ? 'page' : undefined}
           >
@@ -81,30 +88,16 @@ const canonicalUrl = new URL(
           </a>
           <a
             class="nav-link"
-            href="/planejamento"
-            aria-current={activeNav === 'planner' ? 'page' : undefined}
+            href="/casamento"
+            aria-current={activeNav === 'wedding' ? 'page' : undefined}
           >
-            Planejador
-          </a>
-          <a
-            class="nav-link"
-            href="/meus-planejamentos"
-            aria-current={activeNav === 'saved' ? 'page' : undefined}
-          >
-            Meus planos
-          </a>
-          <a
-            class="nav-link"
-            href="/eventos"
-            aria-current={activeNav === 'events' ? 'page' : undefined}
-          >
-            Eventos
+            Casamento
           </a>
           <a class="nav-link" href="/blog" aria-current={activeNav === 'blog' ? 'page' : undefined}>
             Blog
           </a>
-          <a class="btn btn--sm" href="/calculadora-de-festa" style="margin-left: 6px;">
-            Calcular festa
+          <a class="btn btn--sm" href="/eventos?novo=1" style="margin-left: 6px;">
+            Planejar festa
           </a>
         </nav>
 
@@ -125,18 +118,19 @@ const canonicalUrl = new URL(
           </summary>
           <div class="nav-mobile__drawer" role="navigation" aria-label="Menu móvel">
             <a href="/" aria-current={activeNav === 'home' ? 'page' : undefined}>Início</a>
+            <a href="/eventos" aria-current={activeNav === 'events' ? 'page' : undefined}
+              >Meus eventos</a
+            >
+            <a href="/eventos?novo=1">Planejar festa</a>
             <a href="/calculadora-de-festa" aria-current={activeNav === 'calc' ? 'page' : undefined}
               >Calculadora de festa</a
             >
-            <a href="/planejamento" aria-current={activeNav === 'planner' ? 'page' : undefined}
-              >Planejador e orçamento</a
-            >
             <a href="/lista-de-compras-e-orcamento">Lista de compras direta</a>
-            <a href="/meus-planejamentos" aria-current={activeNav === 'saved' ? 'page' : undefined}
-              >Meus planos</a
+            <a href="/casamento" aria-current={activeNav === 'wedding' ? 'page' : undefined}
+              >Planejador de casamentos</a
             >
-            <a href="/eventos" aria-current={activeNav === 'events' ? 'page' : undefined}
-              >Meus eventos</a
+            <a href="/meus-planejamentos" aria-current={activeNav === 'saved' ? 'page' : undefined}
+              >Meus planos locais</a
             >
             <a href="/blog" aria-current={activeNav === 'blog' ? 'page' : undefined}>Blog</a>
           </div>

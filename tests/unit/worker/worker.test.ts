@@ -19,7 +19,7 @@ describe('Cloudflare Worker Festi (Fatia 2)', () => {
     expect(data).toMatchObject({
       ok: true,
       product: 'festi',
-      slice: '5-gifts-wedding',
+      slice: 'r09-ux-participations',
       db: 'unconfigured',
       festiAppRole: false,
       ssoBound: false,

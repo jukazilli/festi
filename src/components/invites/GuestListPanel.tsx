@@ -279,6 +279,7 @@ export function GuestListPanel({
                 </div>
                 <div className="r8-guest-controls">
                   <select
+                    className="control--sm"
                     aria-label={`Faixa etária de ${g.name}`}
                     value={g.ageGroup}
                     onChange={(e) =>
@@ -290,6 +291,7 @@ export function GuestListPanel({
                     <option value="unknown">Sem classificação</option>
                   </select>
                   <select
+                    className="control--sm"
                     aria-label={`Status de ${g.name}`}
                     value={g.status}
                     onChange={(e) =>

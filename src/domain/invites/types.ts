@@ -109,6 +109,30 @@ export interface PublicRsvpMemberInput {
   readonly status: 'confirmed' | 'declined';
 }
 
+export interface UserParticipationPass {
+  readonly guestId: string;
+  readonly guestName: string;
+  readonly publicToken: string;
+  readonly eventTitle: string;
+  readonly eventDate: string | null;
+  readonly location: string;
+  readonly checkedInAt: string | null;
+}
+
+export interface UserParticipation {
+  readonly groupId: string;
+  readonly eventTitle: string;
+  readonly eventDate: string | null;
+  readonly location: string;
+  readonly eventType: string;
+  readonly accessControlEnabled: boolean;
+  readonly invitePublicToken: string | null;
+  readonly members: readonly RsvpGroupMember[];
+  readonly passes: readonly UserParticipationPass[];
+}
+
+export type InviteThemeIconName = 'party-popper' | 'heart' | 'leaf' | 'sparkles' | 'camera';
+
 export const INVITE_THEMES: readonly InviteTheme[] = [
   'party',
   'romance',
@@ -118,13 +142,16 @@ export const INVITE_THEMES: readonly InviteTheme[] = [
 ];
 
 export const INVITE_THEME_META: Readonly<
-  Record<InviteTheme, { readonly label: string; readonly emoji: string; readonly subtitle: string }>
+  Record<
+    InviteTheme,
+    { readonly label: string; readonly iconName: InviteThemeIconName; readonly subtitle: string }
+  >
 > = {
-  party: { label: 'Festa 3D', emoji: '🎉', subtitle: 'Balões coloridos e alegria' },
-  romance: { label: 'Romântico', emoji: '💍', subtitle: 'Moldura dupla e tons suaves' },
-  nature: { label: 'Natural', emoji: '🌿', subtitle: 'Verde leve e acolhedor' },
-  night: { label: 'Noite', emoji: '✨', subtitle: 'Lilás estrelado elegante' },
-  photo: { label: 'Fotográfico', emoji: '', subtitle: 'Capa festiva iluminada' },
+  party: { label: 'Festa', iconName: 'party-popper', subtitle: 'Cores vivas e alegria' },
+  romance: { label: 'Romântico', iconName: 'heart', subtitle: 'Moldura dupla e tons suaves' },
+  nature: { label: 'Natural', iconName: 'leaf', subtitle: 'Verde leve e acolhedor' },
+  night: { label: 'Noite', iconName: 'sparkles', subtitle: 'Lilás estrelado elegante' },
+  photo: { label: 'Fotográfico', iconName: 'camera', subtitle: 'Capa festiva iluminada' },
 };
 
 export const INVITE_LIMITS = {

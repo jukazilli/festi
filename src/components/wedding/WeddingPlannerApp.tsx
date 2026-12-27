@@ -478,13 +478,7 @@ export function WeddingPlannerApp() {
               aria-label="Grupo da tarefa"
               value={newTaskGroup}
               onChange={(e) => setNewTaskGroup(e.target.value as WeddingTaskGroup)}
-              style={{
-                minHeight: '44px',
-                borderRadius: '10px',
-                border: '1px solid #bfb3cf',
-                padding: '0 10px',
-                background: '#fff',
-              }}
+              style={{ flex: '0 1 180px' }}
             >
               {WEDDING_TASK_GROUPS.map((g) => (
                 <option key={g} value={g}>

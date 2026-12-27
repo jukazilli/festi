@@ -46,9 +46,17 @@ type ShoppingFilter = 'all' | 'missing' | 'covered';
 
 interface PlannerWorkspaceAppProps {
   readonly initialTab?: WorkspaceTab;
+  readonly embeddedEventId?: string;
+  readonly onSkipStep?: () => void;
+  readonly onFinishStep?: () => void;
 }
 
-export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspaceAppProps) {
+export function PlannerWorkspaceApp({
+  initialTab = 'summary',
+  embeddedEventId,
+  onSkipStep,
+  onFinishStep,
+}: PlannerWorkspaceAppProps) {
   const [plan, setPlan] = useState<PartyPlan>(() =>
     createEmptyPlan({ title: 'Minha festa', adults: 10, kids: 0 }),
   );
@@ -124,7 +132,7 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
-    const eventId = params.get('eventId');
+    const eventId = embeddedEventId ?? params.get('eventId');
     const urlTab = params.get('tab');
     if (urlTab === 'shopping' || urlTab === 'budget' || urlTab === 'summary') {
       setTab(urlTab);
@@ -192,7 +200,7 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
       }
     }
     setHydrated(true);
-  }, []);
+  }, [embeddedEventId]);
 
   const summary = useMemo(() => computeBudgetSummary(plan), [plan]);
   const calcById = useMemo(
@@ -722,7 +730,7 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
         </div>
       </header>
 
-      {remoteEventId && (
+      {remoteEventId && !embeddedEventId && (
         <div className="row-between" style={{ marginBottom: '12px' }}>
           <a className="link-btn" href={`/eventos?id=${encodeURIComponent(remoteEventId)}`}>
             Voltar ao evento
@@ -732,6 +740,23 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
               ? `Sincronizado · plano v${remotePlanVersion}`
               : 'Novo cardápio do evento'}
           </span>
+        </div>
+      )}
+
+      {embeddedEventId && (onSkipStep || onFinishStep) && (
+        <div className="wizard-foot" style={{ marginBottom: '16px', paddingTop: 0, borderTop: 0 }}>
+          {onSkipStep ? (
+            <button type="button" className="link-btn" onClick={onSkipStep}>
+              Pular compras e orçamento
+            </button>
+          ) : (
+            <span />
+          )}
+          {onFinishStep && (
+            <button type="button" className="btn btn--sm" onClick={onFinishStep}>
+              Avançar para convite digital
+            </button>
+          )}
         </div>
       )}
 

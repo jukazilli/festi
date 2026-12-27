@@ -29,6 +29,7 @@ import type {
   RsvpGroupMember,
   UpdateGuestInput,
   UpsertInviteInput,
+  UserParticipation,
 } from '../domain/invites/types';
 import type { PartyPlan } from '../domain/planning/types';
 import type { WeddingPlanData } from '../domain/wedding/types';
@@ -531,6 +532,23 @@ export function saveHostWedding(
 ): Promise<ApiResult<{ ok: true; version: number }>> {
   return apiRequest(`/api/v1/events/${encodeURIComponent(eventId)}/wedding`, {
     method: 'PUT',
+    body: JSON.stringify(input),
+  });
+}
+
+// R09: Participações do convidado ("Meus eventos -> Participei")
+export function listUserParticipations(): Promise<
+  ApiResult<{ participations: readonly UserParticipation[] }>
+> {
+  return apiRequest<{ participations: readonly UserParticipation[] }>('/api/v1/participations');
+}
+
+export function claimRsvpParticipation(input: {
+  readonly inviteToken: string;
+  readonly manageToken: string;
+}): Promise<ApiResult<{ ok: true; groupId: string }>> {
+  return apiRequest<{ ok: true; groupId: string }>('/api/v1/participations/claim', {
+    method: 'POST',
     body: JSON.stringify(input),
   });
 }

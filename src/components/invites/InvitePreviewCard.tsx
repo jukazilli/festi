@@ -1,6 +1,7 @@
 import { Calendar, MapPin } from 'lucide-react';
 import { formatEventDatePtBr } from '../../domain/events';
-import { INVITE_THEME_META, type InviteTheme } from '../../domain/invites';
+import type { InviteTheme } from '../../domain/invites';
+import { ThemeIcon } from './ThemeIcon';
 
 interface InvitePreviewCardProps {
   readonly title: string;
@@ -23,14 +24,17 @@ export function InvitePreviewCard({
   maxGuestsPerGroup,
   children,
 }: InvitePreviewCardProps) {
-  const meta = INVITE_THEME_META[theme];
   const formattedDate = eventDate ? formatEventDatePtBr(eventDate) : '';
   const formattedDeadline = rsvpDeadline ? formatEventDatePtBr(rsvpDeadline) : '';
 
   return (
     <div className="invite-card">
       <div className={`invite-cover theme-${theme} invite-cover--${theme}`} aria-hidden="true">
-        {meta.emoji ? <span>{meta.emoji}</span> : null}
+        {theme !== 'photo' ? (
+          <span className="r9-theme-icon-badge">
+            <ThemeIcon theme={theme} size={28} />
+          </span>
+        ) : null}
       </div>
       <div className="invite-inner">
         <div className="invite-title">

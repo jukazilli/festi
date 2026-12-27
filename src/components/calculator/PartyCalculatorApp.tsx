@@ -44,13 +44,25 @@ const STEP_TITLES = [
 
 type WizardStep = 0 | 1 | 2 | 3;
 
-export function PartyCalculatorApp() {
-  const [plan, setPlan] = useState<PartyPlan>(() =>
-    createEmptyPlan({ adults: 10, kids: 0, serviceMode: 'no_main_meal' }),
+interface PartyCalculatorAppProps {
+  readonly embedded?: boolean;
+  readonly initialPlan?: PartyPlan;
+  readonly onSaveToEvent?: (plan: PartyPlan) => Promise<void> | void;
+  readonly onSkip?: () => void;
+}
+
+export function PartyCalculatorApp({
+  embedded = false,
+  initialPlan,
+  onSaveToEvent,
+  onSkip,
+}: PartyCalculatorAppProps = {}) {
+  const [plan, setPlan] = useState<PartyPlan>(
+    () => initialPlan ?? createEmptyPlan({ adults: 10, kids: 0, serviceMode: 'no_main_meal' }),
   );
-  const [step, setStep] = useState<WizardStep>(0);
-  const [adultsInput, setAdultsInput] = useState('10');
-  const [kidsInput, setKidsInput] = useState('0');
+  const [step, setStep] = useState<WizardStep>(embedded ? 1 : 0);
+  const [adultsInput, setAdultsInput] = useState(String(initialPlan?.adults ?? 10));
+  const [kidsInput, setKidsInput] = useState(String(initialPlan?.kids ?? 0));
   const [durationInput, setDurationInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState('Todos');
@@ -816,47 +828,62 @@ export function PartyCalculatorApp() {
               })}
             </div>
 
-            <div className="alert alert--lav stack" style={{ gap: '10px' }}>
-              <strong>Leve seu cálculo para compras e orçamento</strong>
+            <div className="alert alert--lav stack" style={{ gap: '12px' }}>
+              <strong>
+                {embedded ? 'Cardápio pronto para continuar' : 'Próximo passo recomendado'}
+              </strong>
               <p className="small">
-                Transforme estas quantidades em embalagens comerciais, registre o que já comprou,
-                acompanhe pagamentos e revise depois sem perder histórico.
+                {embedded
+                  ? 'Salve este cardápio no evento para montar a lista de compras e o orçamento na próxima etapa.'
+                  : 'Transforme estas quantidades em embalagens comerciais, registre compras e acompanhe o orçamento sem perder histórico.'}
               </p>
               <div className="actions-row">
-                <button type="button" className="btn" onClick={handleOpenPlanner}>
-                  Gerar lista de compras e orçamento
-                </button>
-                <button type="button" className="btn btn--mint" onClick={handleCreateEventFromCalc}>
-                  Criar evento com este cardápio
-                </button>
-                <button type="button" className="btn btn--outline" onClick={handleSaveLocal}>
-                  Salvar neste dispositivo
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--secondary"
-                  onClick={() => setShowExport(true)}
-                >
-                  Exportar
-                </button>
+                {embedded && onSaveToEvent ? (
+                  <button type="button" className="btn" onClick={() => void onSaveToEvent(plan)}>
+                    Salvar cardápio e continuar
+                  </button>
+                ) : (
+                  <>
+                    <button type="button" className="btn" onClick={handleOpenPlanner}>
+                      Gerar lista de compras e orçamento
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--mint"
+                      onClick={handleCreateEventFromCalc}
+                    >
+                      Criar evento completo
+                    </button>
+                  </>
+                )}
               </div>
+              {!embedded && (
+                <div className="actions-row">
+                  <button type="button" className="link-btn" onClick={handleSaveLocal}>
+                    Salvar neste dispositivo
+                  </button>
+                  <button type="button" className="link-btn" onClick={() => setShowExport(true)}>
+                    Exportar lista
+                  </button>
+                </div>
+              )}
             </div>
-
-            <p className="small">
-              O botão &ldquo;Criar evento com este cardápio&rdquo; leva sua lista para a conta
-              gratuita Satortenet (Fatia 2). Convites com RSVP entram na Fatia 3.
-            </p>
           </div>
         )}
 
         <div className="wizard-foot">
-          {step > 0 ? (
-            <button type="button" className="btn btn--outline" onClick={handleBack}>
-              Voltar
-            </button>
-          ) : (
-            <span />
-          )}
+          <div className="actions-row">
+            {step > (embedded ? 1 : 0) ? (
+              <button type="button" className="btn btn--outline" onClick={handleBack}>
+                Voltar
+              </button>
+            ) : null}
+            {embedded && onSkip && (
+              <button type="button" className="link-btn" onClick={onSkip}>
+                Pular esta etapa
+              </button>
+            )}
+          </div>
           {step < 3 && (
             <button type="button" className="btn" onClick={handleNext}>
               {step === 2 ? 'Ver meu resultado' : 'Continuar'}
