@@ -4,13 +4,10 @@ import worker, { type FestiEnv } from '../../../worker/index';
 function makeMockAssets(body = '<html>ok</html>'): FestiEnv['ASSETS'] {
   return {
     fetch: async () => new Response(body, { headers: { 'Content-Type': 'text/html' } }),
-    connect: () => {
-      throw new Error('not used');
-    },
-  } as unknown as FestiEnv['ASSETS'];
+  };
 }
 
-describe('Cloudflare Worker Festi (Fatia 1)', () => {
+describe('Cloudflare Worker Festi (Fatia 2)', () => {
   it('responde /api/v1/health honestamente com noindex e no-store', async () => {
     const req = new Request('https://festi.satortenet.com/api/v1/health');
     const res = await worker.fetch(req, { ASSETS: makeMockAssets() });
@@ -22,9 +19,11 @@ describe('Cloudflare Worker Festi (Fatia 1)', () => {
     expect(data).toMatchObject({
       ok: true,
       product: 'festi',
-      slice: '1-public',
+      slice: '2-account-events',
+      db: 'unconfigured',
+      festiAppRole: false,
+      ssoBound: false,
       persistence: 'local-opt-in',
-      auth: 'planned-slice-2',
     });
   });
 
@@ -34,8 +33,14 @@ describe('Cloudflare Worker Festi (Fatia 1)', () => {
     expect(res.status).toBe(404);
   });
 
-  it('aplica noindex, no-store e no-referrer em rotas privadas do workspace', async () => {
-    for (const path of ['/planejamento', '/meus-planejamentos', '/lista-de-compras-e-orcamento']) {
+  it('aplica noindex, no-store e no-referrer em rotas privadas do workspace, conta e eventos', async () => {
+    for (const path of [
+      '/planejamento',
+      '/meus-planejamentos',
+      '/lista-de-compras-e-orcamento',
+      '/eventos',
+      '/entrar',
+    ]) {
       const res = await worker.fetch(new Request(`https://festi.satortenet.com${path}`), {
         ASSETS: makeMockAssets(),
       });

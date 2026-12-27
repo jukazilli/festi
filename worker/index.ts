@@ -1,16 +1,31 @@
+import {
+  handleAuthLogout,
+  handleAuthMe,
+  handleSsoCallback,
+  handleSsoLogin,
+  type AuthEnv,
+} from './auth';
+import { checkDbHealth, type DbEnv } from './db';
+import { handleEventsRequest } from './events';
+
 export interface AssetsBinding {
   fetch(input: Request | URL | string): Promise<Response>;
 }
 
-export interface FestiEnv {
+export interface FestiEnv extends AuthEnv, DbEnv {
   readonly ASSETS: AssetsBinding;
   readonly PRODUCT_ID?: string;
   readonly ENV_NAME?: string;
-  readonly ACCOUNT_URL?: string;
   readonly HUB_URL?: string;
 }
 
-const PRIVATE_PATHS = ['/planejamento', '/lista-de-compras-e-orcamento', '/meus-planejamentos'];
+const PRIVATE_PATHS = [
+  '/planejamento',
+  '/lista-de-compras-e-orcamento',
+  '/meus-planejamentos',
+  '/eventos',
+  '/entrar',
+];
 
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'X-Content-Type-Options': 'nosniff',
@@ -20,6 +35,13 @@ const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
   'Content-Security-Policy':
     "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'",
+};
+
+const PRIVATE_NOINDEX_HEADERS: Readonly<Record<string, string>> = {
+  ...SECURITY_HEADERS,
+  'Cache-Control': 'private, no-store',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'Referrer-Policy': 'no-referrer',
 };
 
 function isPrivateRoute(pathname: string): boolean {
@@ -39,15 +61,17 @@ function withHeaders(response: Response, headers: Readonly<Record<string, string
   });
 }
 
-function jsonResponse(payload: unknown, status = 200): Response {
+function jsonResponse(
+  payload: unknown,
+  status = 200,
+  extraHeaders: Readonly<Record<string, string>> = {},
+): Response {
   return new Response(JSON.stringify(payload), {
     status,
     headers: {
       'Content-Type': 'application/json; charset=utf-8',
-      ...SECURITY_HEADERS,
-      'Cache-Control': 'private, no-store',
-      'X-Robots-Tag': 'noindex, nofollow',
-      'Referrer-Policy': 'no-referrer',
+      ...PRIVATE_NOINDEX_HEADERS,
+      ...extraHeaders,
     },
   });
 }
@@ -56,16 +80,38 @@ export default {
   async fetch(request: Request, env: FestiEnv): Promise<Response> {
     const url = new URL(request.url);
     const { pathname } = url;
+    const { method } = request;
 
-    if (pathname === '/api/v1/health' && (request.method === 'GET' || request.method === 'HEAD')) {
+    if (pathname === '/api/v1/health' && (method === 'GET' || method === 'HEAD')) {
+      const health = await checkDbHealth(env);
       return jsonResponse({
         ok: true,
         product: env.PRODUCT_ID ?? 'festi',
-        slice: '1-public',
+        slice: '2-account-events',
         env: env.ENV_NAME ?? 'local',
-        persistence: 'local-opt-in',
-        auth: 'planned-slice-2',
+        db: health.db,
+        festiAppRole: health.festiAppRole,
+        ssoBound: Boolean(env.ACCOUNT_SERVICE),
+        persistence: health.db === 'connected' ? 'neon-rls' : 'local-opt-in',
       });
+    }
+
+    if (pathname === '/api/v1/auth/sso/login' && method === 'GET') {
+      return handleSsoLogin(url, env, PRIVATE_NOINDEX_HEADERS);
+    }
+    if (pathname === '/api/v1/auth/sso/callback' && method === 'GET') {
+      return handleSsoCallback(request, url, env, PRIVATE_NOINDEX_HEADERS);
+    }
+    if (pathname === '/api/v1/auth/me' && method === 'GET') {
+      return handleAuthMe(request, env, jsonResponse);
+    }
+    if (pathname === '/api/v1/auth/logout' && method === 'POST') {
+      return handleAuthLogout(request, url, env, jsonResponse);
+    }
+
+    if (pathname.startsWith('/api/v1/events')) {
+      const eventsResponse = await handleEventsRequest(request, url, env, jsonResponse);
+      if (eventsResponse) return eventsResponse;
     }
 
     if (pathname.startsWith('/api/')) {
@@ -74,12 +120,7 @@ export default {
 
     const assetResponse = await env.ASSETS.fetch(request);
     if (isPrivateRoute(pathname)) {
-      return withHeaders(assetResponse, {
-        ...SECURITY_HEADERS,
-        'Cache-Control': 'private, no-store',
-        'X-Robots-Tag': 'noindex, nofollow',
-        'Referrer-Policy': 'no-referrer',
-      });
+      return withHeaders(assetResponse, PRIVATE_NOINDEX_HEADERS);
     }
 
     return withHeaders(assetResponse, {
