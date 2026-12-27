@@ -3,9 +3,15 @@
 Ferramenta web do ecossistema Satortenet para planejar festas e convidados, do cálculo de quantidades à organização de compras e orçamento.
 
 **Domínio planejado:** `festi.satortenet.com` (não publicado).  
-**Fase:** discovery R03 e PRD candidato; sem app implementado, deploy, DNS ou banco novo.
+**Fase:** referência UX/UI R08 aprovada, implementação profissional pela frente; domínio de produção não publicado.
 
-## Documentação
+## Continuidade — leia primeiro
+- [Prompt para Gemini](GEMINI.md)
+- [Handoff técnico R08](docs/engineering/GEMINI_HANDOFF_FESTI_R08.md)
+- [Addendum de produto R08](docs/product/PRD_R08_ADDENDUM.md)
+- [Protótipo aprovado R08](docs/design/prototypes/APPROVED.md) — HTML e assets executáveis por localhost.
+
+## Documentação histórica
 - [Discovery inicial — R01](docs/DISCOVERY.md)
 - [Discovery R02 — benchmark, intenção de busca e proposta de P0](docs/research/rodada-02/README.md)
 - [PRD candidato, RF/RNF](docs/product/PRD.md)
@@ -21,8 +27,9 @@ Ferramenta web do ecossistema Satortenet para planejar festas e convidados, do c
 - Produto independente, não git submodule do hub.
 - Ferramentas públicas utilizáveis sem cadastro; conta Satortenet opcional para salvar.
 - Cloudflare e Neon, aproveitando o contrato central de identidade.
-- UI própria, Poppins, baixa carga cognitiva e fluxo multistep onde fizer sentido.
+- UI própria, Nunito Sans, lilás e verde mentolado, baixa carga cognitiva e fluxo multistep onde fizer sentido.
 - Conteúdo útil para aquisição orgânica; AdSense apenas nas superfícies elegíveis, após validação.
-- Sem ampliar escopo automaticamente: convidados identificados, RSVP, convites, presentes e pagamentos são hipóteses que exigem decisão específica.
+- Organizador autenticado para gestão; convidado confirma sem conta. QR opcional, casamento e presentes como ferramentas específicas. Ingify é produto futuro independente; sem pagamentos no Festi.
 
-A documentação contém propostas e evidências documentais, não aprovação de PRD, protótipo, implementação, infraestrutura ou lançamento. Nenhum dado pessoal ou segredo deve entrar neste repositório público.
+A referência UX R08 aprovada não é implementação de produção. O handoff delimita o desenvolvimento local; liberação pública e infraestrutura remota não estão autorizadas. Nenhum dado pessoal ou segredo deve entrar neste repositório público.
+

@@ -1,5 +1,7 @@
 # Festi — Plano de execução
 
+**Atualização 27/12/2026:** G3 referência visual R08 aprovada; G4 preflight e implementação local incremental autorizados. G5/G6 pendentes. Ver [handoff](engineering/GEMINI_HANDOFF_FESTI_R08.md) e [addendum R08](product/PRD_R08_ADDENDUM.md). Tabela e princípios abaixo preservam registro histórico R03; onde divergirem, valem as decisões R08.
+
 | Gate | Entrega | Estado |
 |---|---|---|
 | 0 | Git independente, fundação, recuperação do portfólio e inventário de infraestrutura | Concluído documentalmente |
@@ -21,3 +23,4 @@
 
 ## Próximo incremento
 [R02](research/rodada-02/README.md) concluída no escopo documental e testes públicos parciais. [R03](research/rodada-03/README.md) entregou PRD, RF/RNF, regras, IA/UX e QA candidatos. Aguardar aceite do escopo A1/A2 vs B condicional e autorização para prototipação R04. Validar demanda, usuários e coeficientes antes de engenharia/publicação. Não interpretar criação de repositório como autorização de lançamento.
+
