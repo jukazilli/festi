@@ -1,0 +1,286 @@
+{
+  "date": "2026-12-26",
+  "scope": "isolated arithmetic checks, not product implementation",
+  "unit": "base quantities; money in BRL cents",
+  "tuple": [
+    "missing",
+    "packs",
+    "surplus",
+    "complete_remaining_cost_or_null",
+    "complete_total_or_null"
+  ],
+  "passed": 10,
+  "total": 10,
+  "cases": [
+    {
+      "name": "base",
+      "input": {
+        "need": 525,
+        "stock": 0,
+        "secured": 100,
+        "pack": 100,
+        "quote": 7000,
+        "paid": 6500,
+        "total": 6500
+      },
+      "expected": [
+        425,
+        5,
+        75,
+        35000,
+        41500
+      ],
+      "observed": [
+        425,
+        5,
+        75,
+        35000,
+        41500
+      ],
+      "pass": true
+    },
+    {
+      "name": "revisão",
+      "input": {
+        "need": 420,
+        "stock": 0,
+        "secured": 100,
+        "pack": 100,
+        "quote": 7000,
+        "paid": 6500,
+        "total": 6500
+      },
+      "expected": [
+        320,
+        4,
+        80,
+        28000,
+        34500
+      ],
+      "observed": [
+        320,
+        4,
+        80,
+        28000,
+        34500
+      ],
+      "pass": true
+    },
+    {
+      "name": "estoque prévio + encomenda",
+      "input": {
+        "need": 200,
+        "stock": 50,
+        "secured": 100,
+        "pack": 100,
+        "quote": 5000,
+        "paid": 2000,
+        "total": 4000
+      },
+      "expected": [
+        50,
+        1,
+        50,
+        7000,
+        9000
+      ],
+      "observed": [
+        50,
+        1,
+        50,
+        7000,
+        9000
+      ],
+      "pass": true
+    },
+    {
+      "name": "coberto sem cotação",
+      "input": {
+        "need": 80,
+        "stock": 100,
+        "secured": 0,
+        "pack": 20,
+        "quote": null,
+        "paid": 0,
+        "total": 0
+      },
+      "expected": [
+        0,
+        0,
+        20,
+        0,
+        0
+      ],
+      "observed": [
+        0,
+        0,
+        20,
+        0,
+        0
+      ],
+      "pass": true
+    },
+    {
+      "name": "preço desconhecido",
+      "input": {
+        "need": 120,
+        "stock": 0,
+        "secured": 0,
+        "pack": 100,
+        "quote": null,
+        "paid": 0,
+        "total": 0
+      },
+      "expected": [
+        120,
+        2,
+        80,
+        null,
+        null
+      ],
+      "observed": [
+        120,
+        2,
+        80,
+        null,
+        null
+      ],
+      "pass": true
+    },
+    {
+      "name": "zero explícito",
+      "input": {
+        "need": 125,
+        "stock": 0,
+        "secured": 0,
+        "pack": 100,
+        "quote": 0,
+        "paid": 0,
+        "total": 0
+      },
+      "expected": [
+        125,
+        2,
+        75,
+        0,
+        0
+      ],
+      "observed": [
+        125,
+        2,
+        75,
+        0,
+        0
+      ],
+      "pass": true
+    },
+    {
+      "name": "excesso adquirido",
+      "input": {
+        "need": 80,
+        "stock": 0,
+        "secured": 150,
+        "pack": 100,
+        "quote": 7000,
+        "paid": 9500,
+        "total": 9500
+      },
+      "expected": [
+        0,
+        0,
+        70,
+        0,
+        9500
+      ],
+      "observed": [
+        0,
+        0,
+        70,
+        0,
+        9500
+      ],
+      "pass": true
+    },
+    {
+      "name": "litros base ml",
+      "input": {
+        "need": 5500,
+        "stock": 0,
+        "secured": 1000,
+        "pack": 2000,
+        "quote": 800,
+        "paid": 400,
+        "total": 400
+      },
+      "expected": [
+        4500,
+        3,
+        1500,
+        2400,
+        2800
+      ],
+      "observed": [
+        4500,
+        3,
+        1500,
+        2400,
+        2800
+      ],
+      "pass": true
+    },
+    {
+      "name": "compromisso sem preço",
+      "input": {
+        "need": 200,
+        "stock": 0,
+        "secured": 100,
+        "pack": 100,
+        "quote": 5000,
+        "paid": 0,
+        "total": null
+      },
+      "expected": [
+        100,
+        1,
+        0,
+        null,
+        null
+      ],
+      "observed": [
+        100,
+        1,
+        0,
+        null,
+        null
+      ],
+      "pass": true
+    },
+    {
+      "name": "pedido integralmente pago",
+      "input": {
+        "need": 400,
+        "stock": 0,
+        "secured": 400,
+        "pack": 100,
+        "quote": 7000,
+        "paid": 28000,
+        "total": 28000
+      },
+      "expected": [
+        0,
+        0,
+        0,
+        0,
+        28000
+      ],
+      "observed": [
+        0,
+        0,
+        0,
+        0,
+        28000
+      ],
+      "pass": true
+    }
+  ]
+}

@@ -57,3 +57,6 @@ Conclusão do planejamento, tempo até lista útil, erros de unidade/valores, re
 
 ## Atualização R02 (26/12/2026)
 Consultar [Rodada 02](research/rodada-02/README.md): benchmark documental ampliado, dois testes públicos E2 parciais, intenção de busca (volume ND), proposta P0-A / P0-B condicional e listas de presentes posterior. N=0. Aguardando decisão do responsável; não autoriza PRD final, protótipo ou infraestrutura.
+
+## Atualização R03 (26/12/2026)
+[PRD candidato](product/PRD.md), [regras](product/DOMAIN_RULES.md), [UX](design/UX-FLOWS.md), [QA](product/VALIDATION.md), [registro R03](research/rodada-03/README.md). 10 checks aritméticos isolados; N=0, volumes ND, dados de consumo não validados. Aguardando aceite do escopo e autorização de protótipo.
