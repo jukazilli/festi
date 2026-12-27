@@ -1,5 +1,6 @@
 node_modules/
 dist/
+.astro/
 .env
 .env.*
 !.env.example
@@ -7,5 +8,7 @@ dist/
 .dev.vars.*
 .wrangler/
 coverage/
+playwright-report/
+test-results/
 *.log
 .DS_Store

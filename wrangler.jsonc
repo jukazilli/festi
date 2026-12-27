@@ -1,0 +1,27 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "festi-local-template",
+  "main": "./worker/index.ts",
+  "compatibility_date": "2026-12-26",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": [
+      "/api/*",
+      "/planejamento",
+      "/planejamento/*",
+      "/lista-de-compras-e-orcamento",
+      "/lista-de-compras-e-orcamento/*",
+      "/meus-planejamentos",
+      "/meus-planejamentos/*"
+    ]
+  },
+  "vars": {
+    "PRODUCT_ID": "festi",
+    "ENV_NAME": "local",
+    "ACCOUNT_URL": "https://account.satortenet.com",
+    "HUB_URL": "https://satortenet.com"
+  }
+}
