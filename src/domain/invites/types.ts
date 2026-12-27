@@ -35,6 +35,7 @@ export interface PublicInviteView {
   readonly maxGuestsPerGroup: number;
   readonly timezone: string;
   readonly eventType: string;
+  readonly accessControlEnabled?: boolean;
   readonly isOpen: boolean;
   readonly closedReason: InviteClosedReason;
 }

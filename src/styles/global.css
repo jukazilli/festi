@@ -2030,6 +2030,188 @@ small,
   }
 }
 
+/* Fatia 4: Controle de Acesso QR & Recepção (fiel ao R07/R08) */
+.r7-pass-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 16px;
+}
+
+.r7-pass {
+  background: var(--white);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  padding: 18px;
+  box-shadow: var(--shadow-card);
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.r7-pass-head,
+.r7-pass-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.r7-ticket-name {
+  border-top: 1px dashed var(--line-strong);
+  padding-top: 12px;
+}
+
+.r7-ticket-name small {
+  display: block;
+}
+
+.r7-ticket-name strong {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.r7-qr {
+  width: 180px;
+  height: 180px;
+  margin: 4px auto;
+  display: grid;
+  place-items: center;
+}
+
+.r7-qr svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.r7-code {
+  display: block;
+  text-align: center;
+  overflow-wrap: anywhere;
+  font-size: 11.5px;
+  color: var(--muted);
+  background: #f6f4fa;
+  border-radius: 8px;
+  padding: 5px 8px;
+}
+
+.r7-pass-foot {
+  border-top: 1px dashed var(--line-strong);
+  padding-top: 10px;
+}
+
+.r7-camera {
+  min-height: 200px;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  border-radius: 14px;
+  background: #251e31;
+  color: #dcf5e8;
+  overflow: hidden;
+  padding: 16px;
+}
+
+.r7-camera video {
+  width: 100%;
+  max-height: 240px;
+  object-fit: cover;
+  border-radius: 10px;
+}
+
+.r7-progress {
+  height: 8px;
+  border-radius: 999px;
+  background: #e4f4eb;
+  overflow: hidden;
+}
+
+.r7-progress > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #4fb787, #6ad3a0);
+  transition: width 0.25s ease;
+}
+
+.r7-entry-list {
+  max-height: 460px;
+  overflow: auto;
+  display: grid;
+}
+
+.r7-entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.r7-entry:last-child {
+  border-bottom: 0;
+}
+
+.r7-entry small {
+  display: block;
+}
+
+/* Fatia 5: Presentes e Casamento */
+.mod-wedding-tasks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.mod-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 14.5px;
+}
+
+.mod-check:last-child {
+  border-bottom: 0;
+}
+
+.mod-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--brand);
+  flex-shrink: 0;
+}
+
+.mod-check input:checked + span {
+  text-decoration: line-through;
+  color: var(--muted);
+}
+
+.r8-gift-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.r8-gift-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+@media (max-width: 760px) {
+  .mod-wedding-tasks {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;

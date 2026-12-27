@@ -624,6 +624,7 @@ export async function handlePublicInviteRequest(
         if (!invite) return { status: 'not_found' as const };
 
         let ownGroup: RsvpGroupMember[] | null = null;
+        let ownPasses: unknown[] = [];
         if (groupDigest) {
           const grpRes = await client.query<{ data: RsvpGroupMember[] | null }>(
             'SELECT resolve_rsvp_group($1, $2) AS data',
@@ -632,9 +633,18 @@ export async function handlePublicInviteRequest(
           if (Array.isArray(grpRes.rows[0]?.data)) {
             ownGroup = grpRes.rows[0].data;
           }
+          if (invite.accessControlEnabled) {
+            const passRes = await client.query<{ data: unknown[] | null }>(
+              'SELECT resolve_rsvp_group_passes($1, $2) AS data',
+              [tokenDigest, groupDigest],
+            );
+            if (Array.isArray(passRes.rows[0]?.data)) {
+              ownPasses = passRes.rows[0].data;
+            }
+          }
         }
 
-        return { status: 'ok' as const, invite, ownGroup };
+        return { status: 'ok' as const, invite, ownGroup, ownPasses };
       });
 
       if (result.status === 'rate_limited') {
@@ -646,7 +656,11 @@ export async function handlePublicInviteRequest(
       if (result.status === 'not_found') {
         return jsonFn({ error: 'Convite não encontrado ou link desativado.' }, 404);
       }
-      return jsonFn({ invite: result.invite, ownGroup: result.ownGroup });
+      return jsonFn({
+        invite: result.invite,
+        ownGroup: result.ownGroup,
+        ownPasses: result.ownPasses,
+      });
     }
 
     // POST /api/v1/public/invites/:token/rsvp
@@ -716,11 +730,30 @@ export async function handlePublicInviteRequest(
           };
         }
 
+        let ownPasses: unknown[] = [];
+        const effectiveManageDigest = manageTokenInDigest ?? newManageTokenDigest;
+        if (invite.accessControlEnabled && effectiveManageDigest) {
+          const candidates = [];
+          for (let i = 0; i < validation.value.length; i += 1) {
+            const pt = generateOpaqueToken(20);
+            const td = await sha256Base64Url(pt);
+            candidates.push({ publicToken: pt, tokenDigest: td });
+          }
+          const passRes = await client.query<{ data: unknown[] | null }>(
+            'SELECT sync_rsvp_group_credentials($1, $2, $3::jsonb) AS data',
+            [tokenDigest, effectiveManageDigest, JSON.stringify(candidates)],
+          );
+          if (Array.isArray(passRes.rows[0]?.data)) {
+            ownPasses = passRes.rows[0].data;
+          }
+        }
+
         return {
           status: 'ok' as const,
           created: Boolean(payload.created),
           replayed: Boolean(payload.replayed),
           members: payload.members ?? [],
+          ownPasses,
           manageToken: payload.created ? freshManageToken : null,
         };
       });
@@ -748,6 +781,7 @@ export async function handlePublicInviteRequest(
           created: txResult.created,
           replayed: txResult.replayed,
           members: txResult.members,
+          ownPasses: txResult.ownPasses,
           ...(txResult.manageToken ? { manageToken: txResult.manageToken } : {}),
         },
         txResult.created ? 201 : 200,

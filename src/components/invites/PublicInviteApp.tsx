@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Check, Copy, Plus, Trash2 } from 'lucide-react';
+import type { AccessPass } from '../../domain/admission';
 import type { PublicInviteView, PublicRsvpMemberInput } from '../../domain/invites';
 import { createId } from '../../domain/planning';
 import { fetchPublicInvite, submitPublicRsvp } from '../../infrastructure/apiClient';
+import { QrPassCard } from '../admission/QrPassCard';
 import { InvitePreviewCard } from './InvitePreviewCard';
 
 export function PublicInviteApp() {
@@ -19,6 +21,7 @@ export function PublicInviteApp() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [ownPasses, setOwnPasses] = useState<readonly AccessPass[]>([]);
   const [receiptUrl, setReceiptUrl] = useState('');
   const [copied, setCopied] = useState(false);
 
@@ -46,6 +49,9 @@ export function PublicInviteApp() {
         return;
       }
       setInvite(res.value.invite);
+      if (Array.isArray(res.value.ownPasses)) {
+        setOwnPasses(res.value.ownPasses);
+      }
       if (res.value.ownGroup && res.value.ownGroup.length > 0) {
         setMembers(
           res.value.ownGroup.map((m) => ({
@@ -130,6 +136,9 @@ export function PublicInviteApp() {
         status: m.status,
       })),
     );
+    if (Array.isArray(res.value.ownPasses)) {
+      setOwnPasses(res.value.ownPasses);
+    }
     setSubmitted(true);
   }
 
@@ -409,6 +418,24 @@ export function PublicInviteApp() {
             </form>
           )}
         </InvitePreviewCard>
+
+        {submitted && ownPasses.length > 0 && (
+          <section
+            className="stack"
+            style={{ marginTop: '20px' }}
+            aria-label="Seus convites individuais"
+          >
+            <h2 style={{ fontSize: '22px', textAlign: 'center' }}>Seus convites individuais</h2>
+            <p className="small" style={{ textAlign: 'center' }}>
+              Salve um cartão para cada pessoa confirmada. Apresente na entrada.
+            </p>
+            <div className="r7-pass-grid">
+              {ownPasses.map((p) => (
+                <QrPassCard key={p.guestId} pass={p} />
+              ))}
+            </div>
+          </section>
+        )}
       </div>
     </main>
   );

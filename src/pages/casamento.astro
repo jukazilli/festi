@@ -1,0 +1,12 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { WeddingPlannerApp } from '../components/wedding/WeddingPlannerApp';
+---
+
+<BaseLayout
+  title="Planejador de Casamentos | Festi"
+  description="Organize cerimônia, recepção, checklist completo e fornecedores do seu casamento sem complicar a calculadora de festas."
+  canonicalPath="/casamento"
+>
+  <WeddingPlannerApp client:load />
+</BaseLayout>

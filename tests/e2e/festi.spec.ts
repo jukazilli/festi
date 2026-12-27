@@ -390,10 +390,10 @@ test.describe('Festi — Fatia 2 (Conta SSO, Multi-Eventos e Sincronização com
     await expect(page.getByText('Cardápio importado da calculadora')).toBeVisible();
     await page.getByRole('button', { name: 'Salvar evento' }).click();
 
-    // 3. Painel do evento R08 com timeline ativa da Fatia 3 e badge honesto da Fatia 4
+    // 3. Painel do evento R08 com timeline ativa (Fatia 3/4/5)
     await expect(page.getByRole('heading', { level: 2, name: 'Festa da Ana SSO' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Criar convite' }).first()).toBeVisible();
-    await expect(page.getByText('Previsto · Fatia 4').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Configurar QR' }).first()).toBeVisible();
     await page.getByRole('link', { name: 'Abrir cardápio' }).click();
 
     // 4. Planejador vinculado ao evento: salvar OK -> conflito 409 -> sessão expirada 401
@@ -835,5 +835,215 @@ test.describe('Festi — Fatia 3 (Convites R08, RSVP público sem login, Convida
       );
       expect(overflow, `Overflow em /convite (${vp.name})`).toBeLessThanOrEqual(1);
     }
+  });
+});
+
+test.describe('Festi — Fatia 4 e Fatia 5 (Recepção QR, Presentes, Casamento e Home completa)', () => {
+  test('home tem todos os 6 cards R08 ativos sem badges de etapa futura', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.locator('.module-card--planned')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Planejador de casamentos/ })).toHaveAttribute(
+      'href',
+      '/casamento',
+    );
+    await expect(page.getByRole('link', { name: /Lista de presentes/ })).toHaveAttribute(
+      'href',
+      '/eventos',
+    );
+  });
+
+  test('fluxo /casamento (wizard 3 etapas -> dashboard -> checklist e fornecedor) + a11y + responsividade', async ({
+    page,
+  }) => {
+    await page.route('**/api/v1/auth/me', (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ authenticated: false, ssoConfigured: true, user: null }),
+      }),
+    );
+
+    await page.goto('/casamento');
+    await page.getByLabel('Nome do casal ou evento').fill('Ana e Gabriel');
+    await page.getByLabel('Estimativa de convidados').fill('120');
+    await page.getByLabel('Orçamento previsto (R$)').fill('35000');
+    await page.getByRole('button', { name: 'Continuar' }).click();
+
+    await page.getByLabel('Local da cerimônia').fill('Capela Jardim');
+    await page.getByLabel('Local da recepção').fill('Salão Lilás');
+    await page.getByRole('button', { name: 'Continuar' }).click();
+
+    await page.getByRole('button', { name: 'Abrir painel do casamento' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Ana e Gabriel' })).toBeVisible();
+    await page.getByLabel('Definir local da cerimônia').check();
+    await expect(page.getByText('1/12')).toBeVisible();
+
+    await page.getByLabel('Nome', { exact: true }).fill('Buffet Alegria');
+    await page.getByLabel('Serviço', { exact: true }).fill('Buffet');
+    await page.getByRole('button', { name: 'Adicionar fornecedor' }).click();
+    await expect(page.getByText('Buffet Alegria')).toBeVisible();
+
+    const axeRes = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      axeRes.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'),
+    ).toEqual([]);
+
+    for (const vp of VIEWPORTS) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, `Overflow em /casamento (${vp.name})`).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test('fluxo /presentes (reserva anônima + recibo privado #r= + cancelamento) + a11y', async ({
+    page,
+  }) => {
+    const giftTok = 'festi_e2e_gift_list_token_123456';
+    const cancelTok = 'festi_e2e_cancel_token_654321';
+    let reserved = 0;
+
+    await page.route(`**/api/v1/public/gifts/${giftTok}`, (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          giftList: {
+            title: 'Presentes de Ana e Gabriel',
+            description: 'Escolha um item para reservar.',
+            isActive: true,
+            eventDate: '2027-05-15',
+            items: [
+              {
+                id: 'item-1',
+                name: 'Cafeteira Elétrica',
+                productUrl: 'https://loja.exemplo.com/cafeteira',
+                notes: '',
+                desiredQty: 1,
+                reservedQty: reserved,
+                availableQty: Math.max(0, 1 - reserved),
+              },
+            ],
+          },
+        }),
+      }),
+    );
+
+    await page.route(`**/api/v1/public/gifts/${giftTok}/reserve`, (r) => {
+      reserved = 1;
+      return r.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          itemName: 'Cafeteira Elétrica',
+          qty: 1,
+          cancelToken: cancelTok,
+        }),
+      });
+    });
+
+    await page.route(`**/api/v1/public/gifts/${giftTok}/cancel`, (r) => {
+      reserved = 0;
+      return r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true }),
+      });
+    });
+
+    await page.goto(`/presentes?t=${giftTok}`);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, nofollow',
+    );
+    await page.getByRole('button', { name: 'Reservar' }).click();
+    await page.getByLabel('Seu nome').fill('Tia Rosa');
+    await page.getByRole('button', { name: 'Confirmar reserva' }).click();
+    await expect(page.getByText(/registrada com sucesso/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Reservado' })).toBeDisabled();
+
+    const axeRes = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      axeRes.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'),
+    ).toEqual([]);
+  });
+
+  test('fluxo /recepcao (check-in staff + prevenção de duplicado) + a11y', async ({ page }) => {
+    const staffTok = 'festi_e2e_staff_token_1234567890';
+    let enteredAt: string | null = null;
+
+    await page.route('**/api/v1/reception/session', (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          label: 'Portaria Principal',
+          eventTitle: 'Aniversário da Lia',
+          eventDate: '2027-02-20',
+          location: 'Salão Lilás',
+          accessControlEnabled: true,
+          metrics: { confirmed: 1, entered: enteredAt ? 1 : 0, waiting: enteredAt ? 0 : 1 },
+          guests: [
+            {
+              guestId: 'g-1',
+              name: 'Carlos Mendes',
+              ageGroup: 'adult',
+              credentialId: 'c-1',
+              credentialStatus: 'active',
+              checkedInAt: enteredAt,
+              checkedInBy: enteredAt ? 'Portaria Principal' : null,
+            },
+          ],
+        }),
+      }),
+    );
+
+    await page.route('**/api/v1/reception/checkin', (r) => {
+      if (enteredAt) {
+        return r.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            ok: false,
+            result: 'already_used',
+            guestName: 'Carlos Mendes',
+            message: 'Este convite já foi utilizado.',
+          }),
+        });
+      }
+      enteredAt = '2026-12-27T20:00:00Z';
+      return r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          result: 'authorized',
+          guestName: 'Carlos Mendes',
+          message: 'Entrada autorizada!',
+        }),
+      });
+    });
+
+    await page.goto(`/recepcao?t=${staffTok}`);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, nofollow',
+    );
+    await page.getByRole('button', { name: 'Registrar' }).click();
+    await expect(page.getByText('Entrada autorizada!')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Estornar' })).toBeVisible();
+
+    const axeRes = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      axeRes.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'),
+    ).toEqual([]);
   });
 });

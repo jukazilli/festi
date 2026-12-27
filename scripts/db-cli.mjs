@@ -362,6 +362,173 @@ async function runVerifyRls(client) {
       await client.query(`SELECT set_config('app.current_user_id', $1, true)`, [userA]);
       const hostAGuests = (await client.query('SELECT count(*)::int AS c FROM festi_guests')).rows[0].c;
       assertCheck('host_a_sees_rsvp_guests', hostAGuests === 2, `guests=${hostAGuests}`);
+
+      // 7. Fatia 4: Controle de acesso QR, check-in atômico e logs append-only
+      const hasAccessTable = (
+        await client.query("SELECT to_regclass('public.festi_access_credentials') AS t")
+      ).rows[0].t;
+      if (hasAccessTable) {
+        const guestAId = (
+          await client.query(`SELECT id FROM festi_guests WHERE event_id = $1 LIMIT 1`, [eventA])
+        ).rows[0].id;
+        const credTokenA = 'festi_test_cred_token_a_1234567890';
+        const credDigestA = crypto.createHash('sha256').update(credTokenA).digest('base64url');
+        await client.query(`SELECT set_config('app.current_user_id', $1, true)`, [userA]);
+        await client.query(`UPDATE festi_events SET access_control_enabled = true WHERE id = $1`, [
+          eventA,
+        ]);
+        await client.query(
+          `INSERT INTO festi_access_credentials (event_id, owner_user_id, guest_id, public_token, token_digest, status)
+           VALUES ($1, $2, $3, $4, $5, 'active')`,
+          [eventA, userA, guestAId, credTokenA, credDigestA],
+        );
+
+        // Anônimo vê 0 credenciais/logs/reception tokens diretamente
+        await client.query(`SELECT set_config('app.current_user_id', '', true)`);
+        const anonCred = (
+          await client.query('SELECT count(*)::int AS c FROM festi_access_credentials')
+        ).rows[0].c;
+        const anonAdmLogs = (
+          await client.query('SELECT count(*)::int AS c FROM festi_admission_logs')
+        ).rows[0].c;
+        const anonStaff = (
+          await client.query('SELECT count(*)::int AS c FROM festi_reception_tokens')
+        ).rows[0].c;
+        assertCheck(
+          'anon_sees_zero_access_tables',
+          anonCred === 0 && anonAdmLogs === 0 && anonStaff === 0,
+        );
+
+        // Check-in atômico autoriza uma única vez e rejeita repetição
+        const chk1 = (
+          await client.query(
+            `SELECT atomic_festi_checkin($1, $2, 'reception', 'Portaria Teste') AS data`,
+            [eventA, credDigestA],
+          )
+        ).rows[0].data;
+        const chk2 = (
+          await client.query(
+            `SELECT atomic_festi_checkin($1, $2, 'reception', 'Portaria Teste') AS data`,
+            [eventA, credDigestA],
+          )
+        ).rows[0].data;
+        assertCheck(
+          'atomic_checkin_single_use',
+          chk1?.ok === true &&
+            chk1?.result === 'authorized' &&
+            chk2?.ok === false &&
+            chk2?.result === 'already_used',
+        );
+
+        // Token de outro evento retorna wrong_event sem vazar dados
+        await client.query(`SELECT set_config('app.current_user_id', $1, true)`, [userB]);
+        await client.query(`UPDATE festi_events SET access_control_enabled = true WHERE id = $1`, [
+          eventB,
+        ]);
+        await client.query(`SELECT set_config('app.current_user_id', '', true)`);
+        const chkWrong = (
+          await client.query(
+            `SELECT atomic_festi_checkin($1, $2, 'reception', 'Portaria B') AS data`,
+            [eventB, credDigestA],
+          )
+        ).rows[0].data;
+        assertCheck(
+          'atomic_checkin_wrong_event_blocked',
+          chkWrong?.ok === false && chkWrong?.result === 'wrong_event' && !chkWrong?.guestName,
+          `result=${chkWrong?.result}`,
+        );
+
+        // festi_admission_logs é append-only
+        await client.query(`SELECT set_config('app.current_user_id', $1, true)`, [userA]);
+        let admDeleteBlocked = false;
+        await client.query('SAVEPOINT sp_adm_del');
+        try {
+          await client.query('DELETE FROM festi_admission_logs WHERE event_id = $1', [eventA]);
+        } catch (err) {
+          admDeleteBlocked = err.code === '42501';
+          await client.query('ROLLBACK TO SAVEPOINT sp_adm_del');
+        }
+        await client.query('RELEASE SAVEPOINT sp_adm_del');
+        assertCheck('admission_log_append_only', admDeleteBlocked);
+      }
+
+      // 8. Fatia 5: Lista de presentes (reserva atômica última unidade, privacidade) e casamento
+      const hasGiftsTable = (
+        await client.query("SELECT to_regclass('public.festi_gift_lists') AS t")
+      ).rows[0].t;
+      if (hasGiftsTable) {
+        const giftListTok = 'festi_test_gift_list_token_1234567890';
+        const giftListDigest = crypto.createHash('sha256').update(giftListTok).digest('base64url');
+        const cancelTok1 = 'festi_test_cancel_token_1_1234567890';
+        const cancelDigest1 = crypto.createHash('sha256').update(cancelTok1).digest('base64url');
+        const cancelTok2 = 'festi_test_cancel_token_2_1234567890';
+        const cancelDigest2 = crypto.createHash('sha256').update(cancelTok2).digest('base64url');
+
+        await client.query(`SELECT set_config('app.current_user_id', $1, true)`, [userA]);
+        await client.query(
+          `INSERT INTO festi_gift_lists (event_id, owner_user_id, public_token, token_digest, title)
+           VALUES ($1, $2, $3, $4, 'Presentes A')`,
+          [eventA, userA, giftListTok, giftListDigest],
+        );
+        const giftItemId = (
+          await client.query(
+            `INSERT INTO festi_gift_items (event_id, owner_user_id, name, desired_qty)
+             VALUES ($1, $2, 'Cafeteira', 1) RETURNING id`,
+            [eventA, userA],
+          )
+        ).rows[0].id;
+
+        // Anônimo reserva última unidade -> ok; segunda reserva falha (insufficient_qty)
+        await client.query(`SELECT set_config('app.current_user_id', '', true)`);
+        const res1 = (
+          await client.query(
+            `SELECT reserve_public_gift_item($1, $2, 'Dona Maria', 1, $3) AS data`,
+            [giftListDigest, giftItemId, cancelDigest1],
+          )
+        ).rows[0].data;
+        const res2 = (
+          await client.query(
+            `SELECT reserve_public_gift_item($1, $2, 'Tio João', 1, $3) AS data`,
+            [giftListDigest, giftItemId, cancelDigest2],
+          )
+        ).rows[0].data;
+        assertCheck(
+          'gift_last_unit_atomic_conflict',
+          res1?.ok === true && res2?.ok === false && res2?.errorCode === 'insufficient_qty',
+        );
+
+        // Visão pública não expõe nome de quem reservou
+        const pubList = (
+          await client.query('SELECT resolve_public_gift_list($1) AS data', [giftListDigest])
+        ).rows[0].data;
+        assertCheck(
+          'gift_public_hides_reservers',
+          Boolean(pubList) &&
+            !JSON.stringify(pubList).includes('Dona Maria') &&
+            pubList.items?.[0]?.availableQty === 0,
+        );
+
+        // Cancelamento libera quantidade novamente
+        const cancelRes = (
+          await client.query(
+            'SELECT cancel_public_gift_reservation($1, $2) AS data',
+            [giftListDigest, cancelDigest1],
+          )
+        ).rows[0].data;
+        const pubListAfter = (
+          await client.query('SELECT resolve_public_gift_list($1) AS data', [giftListDigest])
+        ).rows[0].data;
+        assertCheck(
+          'gift_cancel_releases_qty',
+          cancelRes?.ok === true && pubListAfter.items?.[0]?.availableQty === 1,
+        );
+
+        // Host B não enxerga wedding nem presentes de Host A
+        await client.query(`SELECT set_config('app.current_user_id', $1, true)`, [userB]);
+        const bGifts = (await client.query('SELECT count(*)::int AS c FROM festi_gift_items')).rows[0].c;
+        const bWed = (await client.query('SELECT count(*)::int AS c FROM festi_wedding_plans')).rows[0].c;
+        assertCheck('host_b_sees_zero_gifts_and_wedding', bGifts === 0 && bWed === 0);
+      }
     }
   } finally {
     await client.query('ROLLBACK');

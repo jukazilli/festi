@@ -105,3 +105,30 @@ Sem deploy, sem alteração de DNS, sem banco remoto, sem modificação em `juka
 - Inspeção visual desktop/mobile realizada em editor de convites (temas), lista de convidados, banner de revisão no planejador e `/convite`; corrigidos recorte do `<select>` de alimentação no modal de revisão e quebra de linha dos chips no mobile `/convite`.
 - Staging Worker (`festi-staging`) validado ao vivo em `/api/v1/health` (`db: "connected"`, `festiAppRole: true`, `ssoBound: true`) e `/convite` (`noindex, nofollow`).
 
+
+---
+
+## Registro de execução — SSO staging + Fatias 4 e 5 (27/12/2026)
+
+- `7venbox` (`main`, `bdee1af`): `https://festi-staging.smkahrun01.workers.dev` adicionado a `SSO_ALLOWED_CLIENTS.festi`; `satortenet-account` publicado (versão `83cf8185-b669-42e4-a1f3-f2617adfa210`). `/entrar?client_id=festi&redirect_uri=<staging>` responde `200` sem erro de cliente/redirect. `PRODUCT_REGISTRY.festi` não foi alterado.
+- Branches Festi: `feat/festi-slice-4-access-control` (Fatia 4) e `feat/festi-slice-5-gifts-wedding` (Fatia 5, empilhada).
+- Banco **staging** migrado até `004`; produção (`.env.production`) intocada. `pnpm db:verify-rls`: **20/20 PASS**.
+
+### Fatia 4 — Controle de acesso opcional (QR sem PII)
+- [ADR 0007](adr/0007-controle-de-acesso-qr-e-wallet.md) e [avaliação Wallet](architecture/WALLET_TECHNICAL_EVALUATION.md): Google Wallet primeiro (JWT RS256 via Web Crypto); Apple Wallet após conta de emissor e POC de assinatura PKCS#7. Nenhum botão de carteira falso; entrega atual = cartão SVG.
+- `db/003`: credenciais 160 bits (hash SHA-256), logs append-only, links de recepção revogáveis, `atomic_festi_checkin` (`FOR UPDATE`, uma única entrada efetiva), estorno com motivo/ator.
+- Worker `worker/admission.ts` + integração RSVP (`ownPasses`), UI `AdmissionPanel`, `QrPassCard`, `/recepcao` (equipe com escopo de 1 evento), scanner `BarcodeDetector`/`@zxing/browser` com carga sob demanda e fallback manual.
+
+### Fatia 5 — Presentes e Casamento
+- [ADR 0008](adr/0008-lista-de-presentes-e-casamento.md). `db/004`: reserva atômica da última unidade, visão pública sem nomes de quem reservou, cancelamento por token privado `#r=`, `festi_wedding_plans` com versão otimista.
+- Worker `gifts.ts`/`wedding.ts`; UI `GiftListPanel`, `/presentes`, `/casamento` (wizard 3 etapas, checklist em 4 grupos, fornecedores informativos, rascunho local `festi.wedding.v1` ou conta). Home com os 6 cards ativos; `sitemap` inclui `/casamento`; `robots` bloqueia `/convite`, `/recepcao`, `/presentes`. Sem checkout/pagamento (Ingify é outro produto).
+
+### Evidências
+- `pnpm check` passou; Vitest e Playwright **13/13** (axe WCAG 2.2 AA sem violações críticas/sérias, sem overflow em 360/390/768/1280).
+- `festi-staging` (versão `271747f4-aad0-4d26-b67d-ad1ad5a2c852`): health `slice: 5-gifts-wedding`, `db: connected`; `/convite`, `/recepcao`, `/presentes` com `noindex, no-store`.
+- `r08/SHA256SUMS`: 11/11 íntegros.
+
+### Pendências honestas
+- Callback SSO completo em staging ainda precisa de login real de um usuário (teste manual do titular).
+- Pass Wallet exige contas de emissor/credenciais (decisão e custo do titular).
+- Lista de presentes e `/casamento` ainda sem aba de wizard no mobile revisada visualmente em 390px.

@@ -1,3 +1,4 @@
+import { handleHostAdmissionRequest, handlePublicReceptionRequest } from './admission';
 import {
   handleAuthLogout,
   handleAuthMe,
@@ -7,7 +8,9 @@ import {
 } from './auth';
 import { checkDbHealth, type DbEnv } from './db';
 import { handleEventsRequest } from './events';
+import { handleHostGiftsRequest, handlePublicGiftsRequest } from './gifts';
 import { handleHostInviteAndGuestRequest, handlePublicInviteRequest } from './invites';
+import { handleWeddingRequest } from './wedding';
 
 export interface AssetsBinding {
   fetch(input: Request | URL | string): Promise<Response>;
@@ -27,6 +30,8 @@ const PRIVATE_PATHS = [
   '/eventos',
   '/entrar',
   '/convite',
+  '/recepcao',
+  '/presentes',
 ];
 
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
@@ -89,7 +94,7 @@ export default {
       return jsonResponse({
         ok: true,
         product: env.PRODUCT_ID ?? 'festi',
-        slice: '3-invites-rsvp',
+        slice: '5-gifts-wedding',
         env: env.ENV_NAME ?? 'local',
         db: health.db,
         festiAppRole: health.festiAppRole,
@@ -111,12 +116,31 @@ export default {
       return handleAuthLogout(request, url, env, jsonResponse);
     }
 
+    if (pathname.startsWith('/api/v1/reception/')) {
+      const receptionResponse = await handlePublicReceptionRequest(request, url, env, jsonResponse);
+      if (receptionResponse) return receptionResponse;
+    }
+
+    if (pathname.startsWith('/api/v1/public/gifts/')) {
+      const pubGiftsResponse = await handlePublicGiftsRequest(request, url, env, jsonResponse);
+      if (pubGiftsResponse) return pubGiftsResponse;
+    }
+
     if (pathname.startsWith('/api/v1/public/invites/')) {
       const publicResponse = await handlePublicInviteRequest(request, url, env, jsonResponse);
       if (publicResponse) return publicResponse;
     }
 
     if (pathname.startsWith('/api/v1/events/')) {
+      const admissionResponse = await handleHostAdmissionRequest(request, url, env, jsonResponse);
+      if (admissionResponse) return admissionResponse;
+
+      const giftsResponse = await handleHostGiftsRequest(request, url, env, jsonResponse);
+      if (giftsResponse) return giftsResponse;
+
+      const weddingResponse = await handleWeddingRequest(request, url, env, jsonResponse);
+      if (weddingResponse) return weddingResponse;
+
       const inviteGuestResponse = await handleHostInviteAndGuestRequest(
         request,
         url,

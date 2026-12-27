@@ -22,6 +22,8 @@ import {
 } from '../../infrastructure/apiClient';
 import { consumeSessionHandoff } from '../../infrastructure/localDraftStore';
 import { AccountGateView } from '../auth/AccountGateView';
+import { AdmissionPanel } from '../admission/AdmissionPanel';
+import { GiftListPanel } from '../gifts/GiftListPanel';
 import { GuestListPanel } from '../invites/GuestListPanel';
 import { InviteEditorPanel } from '../invites/InviteEditorPanel';
 
@@ -35,7 +37,7 @@ const EVENT_TYPES: readonly EventType[] = [
 ];
 
 type ViewMode = 'loading' | 'unauth' | 'list' | 'create' | 'edit' | 'dashboard';
-type DashboardTab = 'overview' | 'invite' | 'guests';
+type DashboardTab = 'overview' | 'invite' | 'guests' | 'access' | 'gifts';
 
 export function EventsApp() {
   const [mode, setMode] = useState<ViewMode>('loading');
@@ -85,7 +87,13 @@ export function EventsApp() {
     const shouldImport = params.get('importDraft') === '1';
     const targetId = params.get('id');
     const targetTab = params.get('tab');
-    if (targetTab === 'invite' || targetTab === 'guests' || targetTab === 'overview') {
+    if (
+      targetTab === 'invite' ||
+      targetTab === 'guests' ||
+      targetTab === 'overview' ||
+      targetTab === 'access' ||
+      targetTab === 'gifts'
+    ) {
       setDashboardTab(targetTab);
     }
     const handoff = shouldImport ? consumeSessionHandoff() : null;
@@ -538,6 +546,24 @@ export function EventsApp() {
             Convidados
             {guestSummary && guestSummary.confirmed > 0 ? ` (${guestSummary.confirmed})` : ''}
           </button>
+          <button
+            type="button"
+            role="tab"
+            className="r8-subtab"
+            aria-selected={dashboardTab === 'access'}
+            onClick={() => setDashboardTab('access')}
+          >
+            Recepção &amp; QR
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className="r8-subtab"
+            aria-selected={dashboardTab === 'gifts'}
+            onClick={() => setDashboardTab('gifts')}
+          >
+            Presentes
+          </button>
         </div>
 
         {dashboardTab === 'invite' && (
@@ -559,6 +585,25 @@ export function EventsApp() {
             onToast={showToast}
             onSummaryChange={setGuestSummary}
             onOpenInvite={() => setDashboardTab('invite')}
+          />
+        )}
+
+        {dashboardTab === 'access' && (
+          <AdmissionPanel
+            event={selectedEvent}
+            onUnauthorized={handleUnauthorized}
+            onToast={showToast}
+            onToggleChange={(enabled) =>
+              setSelectedEvent((cur) => (cur ? { ...cur, accessControlEnabled: enabled } : cur))
+            }
+          />
+        )}
+
+        {dashboardTab === 'gifts' && (
+          <GiftListPanel
+            event={selectedEvent}
+            onUnauthorized={handleUnauthorized}
+            onToast={showToast}
           />
         )}
 
@@ -691,13 +736,40 @@ export function EventsApp() {
                   <h3>Controle de acesso (QR)</h3>
                   <p className="small">
                     Status atual:{' '}
-                    <strong>{selectedEvent.accessControlEnabled ? 'Ativo' : 'Desativado'}</strong>.
-                    Emissão e validação segura server-side entram na Fatia 4.
+                    <strong>{selectedEvent.accessControlEnabled ? 'Ativo' : 'Opcional'}</strong>. QR
+                    Code individual sem PII e validação atômica na recepção.
                   </p>
-                  <span className="pill pill--muted" style={{ justifySelf: 'start' }}>
-                    Previsto · Fatia 4
-                  </span>
+                  <div className="actions-row">
+                    <button
+                      type="button"
+                      className="btn btn--outline btn--sm"
+                      onClick={() => setDashboardTab('access')}
+                    >
+                      {selectedEvent.accessControlEnabled ? 'Abrir recepção' : 'Configurar QR'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--outline btn--sm"
+                      onClick={() => setDashboardTab('gifts')}
+                    >
+                      Presentes
+                    </button>
+                  </div>
                 </div>
+
+                {selectedEvent.kind === 'wedding' && (
+                  <div className="card stack" style={{ gap: '10px' }}>
+                    <h3>Planejador de casamento</h3>
+                    <p className="small">Checklist, cerimônia/recepção e fornecedores.</p>
+                    <a
+                      className="btn btn--mint btn--sm"
+                      style={{ justifySelf: 'start' }}
+                      href={`/casamento?eventId=${encodeURIComponent(selectedEvent.id)}`}
+                    >
+                      Abrir casamento
+                    </a>
+                  </div>
+                )}
               </div>
             </div>
           </>

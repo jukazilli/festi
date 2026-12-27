@@ -4,7 +4,7 @@ import { getCollection } from 'astro:content';
 export const GET: APIRoute = async ({ site }) => {
   const origin = (site ?? new URL('https://festi.satortenet.com')).origin;
   const posts = await getCollection('blog');
-  const staticPaths = ['/', '/calculadora-de-festa', '/blog'];
+  const staticPaths = ['/', '/calculadora-de-festa', '/casamento', '/blog'];
   const postPaths = posts.map((post) => `/blog/${post.id}`);
   const allPaths = [...staticPaths, ...postPaths];
 

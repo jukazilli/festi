@@ -30,9 +30,11 @@
   "dependencies": {
     "@astrojs/react": "^4.4.2",
     "@fontsource/nunito-sans": "^5.2.6",
+    "@zxing/browser": "^0.2.1",
     "astro": "^5.16.6",
     "lucide-react": "^0.511.0",
     "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
     "react": "^19.2.3",
     "react-dom": "^19.2.3"
   },
@@ -44,6 +46,7 @@
     "@playwright/test": "^1.57.0",
     "@types/node": "^24.10.1",
     "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^19.2.7",
     "@types/react-dom": "^19.2.3",
     "eslint": "^9.39.1",
