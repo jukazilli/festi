@@ -148,7 +148,7 @@ test.describe('Festi — Fatia 1 pública (E2E, responsividade, a11y, SEO)', () 
   });
 
   test('responsividade sem overflow horizontal em 360, 390, 768 e 1280', async ({ page }) => {
-    const routes = ['/', '/calculadora-de-festa', '/planejamento', '/blog'];
+    const routes = ['/', '/calculadora-de-festa', '/planejamento', '/blog', '/entrar', '/eventos'];
     for (const vp of VIEWPORTS) {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       for (const route of routes) {
@@ -167,6 +167,8 @@ test.describe('Festi — Fatia 1 pública (E2E, responsividade, a11y, SEO)', () 
       '/calculadora-de-festa',
       '/planejamento',
       '/meus-planejamentos',
+      '/entrar',
+      '/eventos',
       '/blog',
       '/blog/como-calcular-quantidades-de-festa',
     ];
@@ -183,5 +185,186 @@ test.describe('Festi — Fatia 1 pública (E2E, responsividade, a11y, SEO)', () 
         `Violações axe em ${route}: ${seriousOrCritical.map((v) => `${v.id}: ${v.help}`).join('; ')}`,
       ).toEqual([]);
     }
+  });
+});
+
+test.describe('Festi — Fatia 2 (Conta SSO, Multi-Eventos e Sincronização com Harness E2E)', () => {
+  test('fluxo /entrar -> /eventos -> importar da calculadora -> salvar -> conflito 409 -> sessão expirada 401', async ({
+    page,
+  }) => {
+    const events: Array<Record<string, unknown>> = [];
+    let currentPlan: Record<string, unknown> | null = null;
+    let planVersion = 1;
+    let nextSaveMode: 'ok' | 'conflict' | 'unauth' = 'ok';
+    let authenticated = false;
+
+    // Harness explícito de API somente no teste E2E
+    await page.route('**/api/v1/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          authenticated,
+          ssoConfigured: true,
+          user: authenticated
+            ? {
+                id: '11111111-1111-4111-8111-111111111111',
+                email: 'ana@example.com',
+                displayName: 'Ana Teste',
+                emailVerified: true,
+              }
+            : null,
+        }),
+      });
+    });
+
+    await page.route('**/api/v1/events', async (route) => {
+      if (!authenticated) {
+        await route.fulfill({
+          status: 401,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: 'Autenticação necessária.' }),
+        });
+        return;
+      }
+      if (route.request().method() === 'GET') {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ events }),
+        });
+        return;
+      }
+      const body = JSON.parse(route.request().postData() ?? '{}') as Record<string, unknown>;
+      const evId = '33333333-3333-4333-8333-333333333333';
+      const created = {
+        id: evId,
+        kind: body.kind ?? 'party',
+        title: body.title,
+        eventType: body.eventType,
+        eventDate: body.eventDate ?? null,
+        rsvpDeadline: body.rsvpDeadline ?? null,
+        timezone: 'America/Sao_Paulo',
+        location: body.location ?? '',
+        estimatedAdults: body.estimatedAdults ?? 0,
+        estimatedKids: body.estimatedKids ?? 0,
+        accessControlEnabled: false,
+        status: 'active',
+        version: 1,
+        createdAt: '2026-12-27T12:00:00Z',
+        updatedAt: '2026-12-27T12:00:00Z',
+        hasPlan: Boolean(body.initialPlan),
+        planVersion: body.initialPlan ? 1 : null,
+      };
+      events.push(created);
+      if (body.initialPlan) {
+        currentPlan = { ...(body.initialPlan as Record<string, unknown>), id: evId };
+        planVersion = 1;
+      }
+      await route.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ event: created, duplicate: false }),
+      });
+    });
+
+    await page.route('**/api/v1/events/33333333-3333-4333-8333-333333333333', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          event: events[0],
+          plan: currentPlan,
+          planVersion: currentPlan ? planVersion : null,
+          countSource: 'estimated',
+        }),
+      });
+    });
+
+    await page.route(
+      '**/api/v1/events/33333333-3333-4333-8333-333333333333/plan',
+      async (route) => {
+        if (nextSaveMode === 'unauth') {
+          await route.fulfill({
+            status: 401,
+            contentType: 'application/json',
+            body: JSON.stringify({ error: 'Sessão expirada.' }),
+          });
+          return;
+        }
+        if (nextSaveMode === 'conflict') {
+          await route.fulfill({
+            status: 409,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              error: 'Conflito: versão mais recente encontrada.',
+              code: 'VERSION_CONFLICT',
+              currentPlan,
+              currentVersion: 3,
+            }),
+          });
+          return;
+        }
+        const body = JSON.parse(route.request().postData() ?? '{}') as {
+          plan: Record<string, unknown>;
+        };
+        currentPlan = body.plan;
+        planVersion += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ plan: currentPlan, planVersion, countSource: 'estimated' }),
+        });
+      },
+    );
+
+    // 1. /entrar não autenticado exibe card R08 + noindex
+    await page.goto('/entrar');
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, nofollow',
+    );
+    await expect(page.getByText('Sua próxima festa começa aqui.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Entrar com conta Satortenet' })).toHaveAttribute(
+      'href',
+      /\/api\/v1\/auth\/sso\/login/,
+    );
+
+    // 2. Autentica no harness e converte cálculo em evento
+    authenticated = true;
+    await page.goto('/calculadora-de-festa');
+    await page.getByLabel('Adultos').fill('15');
+    await page.getByLabel('Nome da festa (opcional)').fill('Festa da Ana SSO');
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByLabel(/Buscar no catálogo/).fill('coxinha');
+    await page.getByRole('button', { name: 'Adicionar Coxinha', exact: true }).click();
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByRole('button', { name: 'Ver meu resultado' }).click();
+    await page.getByRole('button', { name: 'Criar evento com este cardápio' }).click();
+
+    await page.waitForURL('**/eventos?importDraft=1');
+    await expect(page.getByText('Cardápio importado da calculadora')).toBeVisible();
+    await page.getByRole('button', { name: 'Salvar evento' }).click();
+
+    // 3. Painel do evento R08 com timeline e badges honestos
+    await expect(page.getByRole('heading', { level: 2, name: 'Festa da Ana SSO' })).toBeVisible();
+    await expect(page.getByText('Previsto · Fatia 3').first()).toBeVisible();
+    await page.getByRole('link', { name: 'Abrir cardápio' }).click();
+
+    // 4. Planejador vinculado ao evento: salvar OK -> conflito 409 -> sessão expirada 401
+    await page.waitForURL('**/planejamento?eventId=33333333-3333-4333-8333-333333333333');
+    await expect(page.getByText('Sincronizado · plano v1')).toBeVisible();
+    await page.getByRole('button', { name: 'Salvar na conta' }).click();
+    await expect(page.getByText('Sincronizado · plano v2')).toBeVisible();
+
+    nextSaveMode = 'conflict';
+    await page.getByRole('button', { name: 'Salvar na conta' }).click();
+    await expect(page.getByText(/Conflito de versão detectado/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Guardar meu rascunho local' })).toBeVisible();
+
+    nextSaveMode = 'unauth';
+    await page.getByRole('button', { name: 'Salvar na conta' }).click();
+    await expect(page.getByText(/Sessão expirada/)).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Entrar novamente' })).toBeVisible();
   });
 });

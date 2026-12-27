@@ -55,3 +55,25 @@ Sem deploy, sem alteração de DNS, sem banco remoto, sem modificação em `juka
 - **Fatia 5:** Lista de presentes (reserva atômica sem cobrança) e planejador de casamento independente.
 - **Fatia 6:** Revisão de segurança, performance em campo, validação com usuários reais (`N=0` atual), homologação e autorização de produção/AdSense.
 
+---
+
+## Registro de execução — Fatia 2 local (27/12/2026)
+
+- Fatia 1 consolidada em `main` (`7a358ef`).
+- Branch Festi: `feat/festi-slice-2-account-events`.
+- Branch `7venbox`: `feat/festi-sso-staging-allowlist` (`2a94fe8` — adicionou origens locais `http://127.0.0.1:4328` e `http://localhost:4328` em `SSO_ALLOWED_CLIENTS.festi`; 131/131 testes do core passaram).
+- **Sem** deploy, sem provisionamento remoto, sem banco Neon remoto alterado, sem alteração em `docs/design/prototypes/r08/`.
+
+### Entregas
+- [ADR 0005](adr/0005-conta-central-eventos-e-rls.md): contratos SSO OIDC/PKCE, schema RLS, API `/api/v1/events*` e fronteira Fatias 3–5.
+- **Banco e CLI:** `db/001_festi_events_foundation.sql` (`festi_events`, `festi_event_plans`, `festi_event_audit_logs`, `ENABLE/FORCE RLS`, role restrita `festi_app`), rollback `.down.sql`, `.env.example` e `scripts/db-cli.mjs` (`status`, `migrate`, `verify-rls`).
+- **Domínio de eventos (`src/domain/events/`):** tipos, validação compartilhada (cliente + servidor, incluindo `validatePlanPayload` e `rsvpDeadline <= eventDate`) e timeline R08 de 5 passos.
+- **Worker (`worker/{db,auth,events,index}.ts`):** SSO `OIDC Authorization Code + PKCE S256` via `ACCOUNT_SERVICE`, cookies host-only `__Host-`, anti open-redirect, CSRF same-origin, API CRUD idempotente de eventos, conversão cálculo → evento, concorrência otimista (`409 Conflict`), auditoria append-only sem PII e `wrangler.jsonc` atualizado.
+- **UI R08 (`/entrar`, `/eventos`, vínculo em Calculadora e Planejador):** card `r8-account-card`, painel `r8-event-card` com timeline responsiva (badges honestos `Previsto · Fatia 3/4`), importação explícita `?importDraft=1`, salvamento remoto `"Salvar na conta"` com recuperação de conflito `409` e sessão expirada `401` preservando o rascunho em memória.
+
+### Evidências locais verificadas
+- `pnpm check`: **passou** (`format:check`, `lint`, `astro check` 45 arquivos, `tsc`, Vitest 6/6 arquivos & 38/38 testes, build SSG de 12 páginas).
+- `pnpm test:e2e`: **7/7 testes passaram** incluindo fluxo completo `/entrar -> /eventos -> importar da calculadora -> salvar -> 409 Conflict -> 401 sessão expirada` (harness explícito de rota apenas no teste E2E), responsividade `360/390/768/1280` e `axe-core` WCAG 2.2 AA (0 violações críticas/sérias).
+- `docs/design/prototypes/r08/`: 11/11 hashes SHA-256 intactos.
+- Inspeção visual desktop/mobile realizada em `/entrar` e `/eventos`; corrigidos sobreposição da linha da timeline em 390px e largura dos badges no painel lateral desktop.
+

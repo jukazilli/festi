@@ -7,7 +7,7 @@ interface Props {
   description: string;
   noindex?: boolean;
   canonicalPath?: string;
-  activeNav?: 'home' | 'calc' | 'planner' | 'saved' | 'blog';
+  activeNav?: 'home' | 'calc' | 'planner' | 'saved' | 'events' | 'blog';
   showNotice?: boolean;
   noticeText?: string;
 }
@@ -93,6 +93,13 @@ const canonicalUrl = new URL(
           >
             Meus planos
           </a>
+          <a
+            class="nav-link"
+            href="/eventos"
+            aria-current={activeNav === 'events' ? 'page' : undefined}
+          >
+            Eventos
+          </a>
           <a class="nav-link" href="/blog" aria-current={activeNav === 'blog' ? 'page' : undefined}>
             Blog
           </a>
@@ -127,6 +134,9 @@ const canonicalUrl = new URL(
             <a href="/lista-de-compras-e-orcamento">Lista de compras direta</a>
             <a href="/meus-planejamentos" aria-current={activeNav === 'saved' ? 'page' : undefined}
               >Meus planos</a
+            >
+            <a href="/eventos" aria-current={activeNav === 'events' ? 'page' : undefined}
+              >Meus eventos</a
             >
             <a href="/blog" aria-current={activeNav === 'blog' ? 'page' : undefined}>Blog</a>
           </div>

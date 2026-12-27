@@ -28,6 +28,7 @@ import {
   type RevisionProposal,
   type ServiceMode,
 } from '../../domain/planning';
+import { getRemoteEvent, saveRemoteEventPlan } from '../../infrastructure/apiClient';
 import {
   consumeSessionHandoff,
   getSavedPlanById,
@@ -47,6 +48,15 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
     createEmptyPlan({ title: 'Minha festa', adults: 10, kids: 0 }),
   );
   const [storageRevision, setStorageRevision] = useState<number | null>(null);
+  const [remoteEventId, setRemoteEventId] = useState<string | null>(null);
+  const [remotePlanVersion, setRemotePlanVersion] = useState<number | null>(null);
+  const [remoteSaving, setRemoteSaving] = useState(false);
+  const [remoteConflict, setRemoteConflict] = useState<{
+    message: string;
+    serverPlan: PartyPlan;
+    serverVersion: number;
+  } | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [tab, setTab] = useState<WorkspaceTab>(initialTab);
   const [filter, setFilter] = useState<ShoppingFilter>('all');
@@ -106,6 +116,52 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
   const [undoRemoved, setUndoRemoved] = useState<{ item: PlanItem } | null>(null);
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const eventId = params.get('eventId');
+    const urlTab = params.get('tab');
+    if (urlTab === 'shopping' || urlTab === 'budget' || urlTab === 'summary') {
+      setTab(urlTab);
+    }
+
+    if (eventId) {
+      let active = true;
+      setRemoteEventId(eventId);
+      getRemoteEvent(eventId).then((res) => {
+        if (!active) return;
+        if (!res.ok) {
+          if (res.kind === 'unauthorized') {
+            setSessionExpired(true);
+            setGlobalError(
+              'Sua sessão expirou. Entre novamente para carregar ou salvar este evento.',
+            );
+          } else {
+            setGlobalError(res.message);
+          }
+          setHydrated(true);
+          return;
+        }
+        setRemotePlanVersion(res.value.planVersion);
+        if (res.value.plan) {
+          setPlan(res.value.plan);
+        } else {
+          setPlan(
+            createEmptyPlan({
+              id: res.value.event.id,
+              title: res.value.event.title,
+              eventType: res.value.event.eventType,
+              eventDate: res.value.event.eventDate,
+              adults: res.value.event.estimatedAdults,
+              kids: res.value.event.estimatedKids,
+            }),
+          );
+        }
+        setHydrated(true);
+      });
+      return () => {
+        active = false;
+      };
+    }
+
     const handoff = consumeSessionHandoff();
     if (handoff) {
       setPlan(handoff);
@@ -113,7 +169,6 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
       setHydrated(true);
       return;
     }
-    const params = new URLSearchParams(window.location.search);
     const openId = params.get('id');
     if (openId) {
       const found = getSavedPlanById(openId);
@@ -163,6 +218,42 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
     }
     setStorageRevision(result.value.storageRevision);
     showToast('Salvo neste dispositivo.');
+  }
+
+  async function handleSaveRemote() {
+    if (!remoteEventId) return;
+    setGlobalError('');
+    setRemoteConflict(null);
+    setSessionExpired(false);
+    setRemoteSaving(true);
+    const result = await saveRemoteEventPlan(remoteEventId, {
+      expectedVersion: remotePlanVersion,
+      countSource: 'estimated',
+      plan,
+    });
+    setRemoteSaving(false);
+    if (!result.ok) {
+      if (result.kind === 'unauthorized') {
+        setSessionExpired(true);
+        setGlobalError(
+          'Sua sessão expirou. Seu rascunho continua em memória; exporte ou entre novamente.',
+        );
+        return;
+      }
+      if (result.kind === 'conflict' && result.currentPlan && result.currentVersion !== undefined) {
+        setRemoteConflict({
+          message: result.message,
+          serverPlan: result.currentPlan,
+          serverVersion: result.currentVersion,
+        });
+        return;
+      }
+      setGlobalError(result.message);
+      return;
+    }
+    setRemotePlanVersion(result.value.planVersion);
+    setPlan(result.value.plan);
+    showToast(`Salvo na conta Satortenet (plano v${result.value.planVersion}).`);
   }
 
   function openEditItem(item: PlanItem) {
@@ -567,9 +658,20 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
           <button type="button" className="btn btn--secondary btn--sm" onClick={openReviseModal}>
             Revisar planejamento
           </button>
-          <button type="button" className="btn btn--mint btn--sm" onClick={handleSaveLocal}>
-            Salvar neste dispositivo
-          </button>
+          {remoteEventId ? (
+            <button
+              type="button"
+              className="btn btn--mint btn--sm"
+              disabled={remoteSaving}
+              onClick={handleSaveRemote}
+            >
+              {remoteSaving ? 'Salvando...' : 'Salvar na conta'}
+            </button>
+          ) : (
+            <button type="button" className="btn btn--mint btn--sm" onClick={handleSaveLocal}>
+              Salvar neste dispositivo
+            </button>
+          )}
           <button
             type="button"
             className="btn btn--outline btn--sm"
@@ -579,6 +681,70 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
           </button>
         </div>
       </header>
+
+      {remoteEventId && (
+        <div className="row-between" style={{ marginBottom: '12px' }}>
+          <a className="link-btn" href={`/eventos?id=${encodeURIComponent(remoteEventId)}`}>
+            Voltar ao evento
+          </a>
+          <span className="pill pill--lav">
+            {remotePlanVersion
+              ? `Sincronizado · plano v${remotePlanVersion}`
+              : 'Novo cardápio do evento'}
+          </span>
+        </div>
+      )}
+
+      {sessionExpired && (
+        <div
+          className="alert alert--warn row-between no-print"
+          role="alert"
+          style={{ marginBottom: '16px' }}
+        >
+          <span>Sessão expirada. Exporte ou salve neste dispositivo antes de sair.</span>
+          <div className="actions-row">
+            <button type="button" className="btn btn--outline btn--sm" onClick={handleSaveLocal}>
+              Salvar cópia local
+            </button>
+            <a
+              className="btn btn--sm"
+              href={`/entrar?returnTo=${encodeURIComponent(
+                remoteEventId ? `/planejamento?eventId=${remoteEventId}` : '/eventos',
+              )}`}
+            >
+              Entrar novamente
+            </a>
+          </div>
+        </div>
+      )}
+
+      {remoteConflict && (
+        <div
+          className="alert alert--warn stack no-print"
+          role="alert"
+          style={{ marginBottom: '16px', gap: '10px' }}
+        >
+          <strong>Conflito de versão detectado (v{remoteConflict.serverVersion} na nuvem)</strong>
+          <p className="small">{remoteConflict.message}</p>
+          <div className="actions-row">
+            <button
+              type="button"
+              className="btn btn--outline btn--sm"
+              onClick={() => {
+                setPlan(remoteConflict.serverPlan);
+                setRemotePlanVersion(remoteConflict.serverVersion);
+                setRemoteConflict(null);
+                showToast('Versão mais recente carregada da conta.');
+              }}
+            >
+              Carregar versão da conta
+            </button>
+            <button type="button" className="btn btn--sm" onClick={handleSaveLocal}>
+              Guardar meu rascunho local
+            </button>
+          </div>
+        </div>
+      )}
 
       {globalError && (
         <div className="alert alert--error" role="alert" style={{ marginBottom: '16px' }}>

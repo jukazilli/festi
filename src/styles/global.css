@@ -1381,8 +1381,180 @@ small,
     border-color: #bc9de6;
     box-shadow: 0 10px 26px rgba(93, 58, 151, 0.09);
   }
-  .blog-card:hover {
+  .blog-card:hover,
+  .r8-event-list-item:hover {
     border-color: #bc9de6;
+  }
+}
+
+/* Fatia 2: Conta Satortenet & Eventos (fiel ao R08) */
+.r8-account-card {
+  max-width: 480px;
+  margin: 28px auto;
+  text-align: center;
+  background: linear-gradient(155deg, #fff 55%, #eff9f3);
+  border: 1px solid #e4d8ef;
+  border-radius: 28px;
+  padding: clamp(24px, 4vw, 36px);
+  box-shadow: 0 16px 42px rgba(57, 36, 83, 0.08);
+  display: grid;
+  gap: 16px;
+}
+
+.r8-account-list {
+  list-style: none;
+  margin: 6px 0;
+  padding: 0;
+  text-align: left;
+  display: grid;
+  gap: 12px;
+}
+
+.r8-account-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+
+.r8-account-check {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--mint-soft);
+  color: var(--green);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.r8-event-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  background: linear-gradient(115deg, #f2e8ff, #fff 64%, #effbf4);
+}
+
+.r8-event-thumb {
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: 16px;
+  flex-shrink: 0;
+}
+
+.r8-event-thumb--sm {
+  width: 72px;
+  height: 72px;
+}
+
+.r8-event-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.r8-event-title h2 {
+  font-size: clamp(20px, 2.8vw, 26px);
+  overflow-wrap: anywhere;
+}
+
+.r8-event-list-item {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  width: 100%;
+  text-align: left;
+  transition: border-color 0.16s ease;
+}
+
+.r8-event-layout {
+  display: grid;
+  grid-template-columns: 1.35fr 0.85fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.r8-timeline {
+  list-style: none;
+  margin: 14px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0;
+}
+
+.r8-timeline__item {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 13px;
+  padding: 13px 0;
+  position: relative;
+}
+
+.r8-timeline__item:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 15.5px;
+  top: 44px;
+  bottom: -14px;
+  width: 1.5px;
+  background: var(--line);
+  z-index: 0;
+}
+
+.r8-timeline__dot {
+  position: relative;
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 13.5px;
+  font-weight: 800;
+  flex-shrink: 0;
+  background: #f4effa;
+  color: var(--brand-dark);
+}
+
+.r8-timeline__item--done .r8-timeline__dot {
+  background: #d9f5e4;
+  color: var(--green);
+}
+
+.r8-timeline__item--current .r8-timeline__dot {
+  background: var(--brand);
+  color: var(--white);
+}
+
+.r8-timeline__content {
+  min-width: 0;
+}
+
+.r8-timeline__content small {
+  display: block;
+}
+
+.r8-timeline__action {
+  justify-self: end;
+}
+
+@media (max-width: 760px) {
+  .r8-event-layout {
+    grid-template-columns: 1fr;
+  }
+  .r8-event-thumb {
+    width: 72px;
+    height: 72px;
+  }
+  .r8-timeline__item {
+    grid-template-columns: 32px minmax(0, 1fr);
+  }
+  .r8-timeline__action {
+    grid-column: 2;
+    justify-self: start;
   }
 }
 

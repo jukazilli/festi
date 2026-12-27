@@ -1,0 +1,15 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { EventsApp } from '../components/events/EventsApp';
+---
+
+<BaseLayout
+  title="Meus Eventos — Festi"
+  description="Gerencie seus eventos, cardápios e orçamentos salvos na sua conta gratuita Satortenet."
+  noindex={true}
+  activeNav="events"
+  showNotice={true}
+  noticeText="Área da sua conta Satortenet · dados isolados por usuário e não indexáveis."
+>
+  <EventsApp client:load />
+</BaseLayout>

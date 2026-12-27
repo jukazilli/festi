@@ -1,0 +1,13 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { AccountGateView } from '../components/auth/AccountGateView';
+---
+
+<BaseLayout
+  title="Entrar — Festi"
+  description="Entre com sua conta gratuita Satortenet para salvar eventos e planejamentos na nuvem."
+  noindex={true}
+  activeNav="events"
+>
+  <AccountGateView client:load returnTo="/eventos" />
+</BaseLayout>

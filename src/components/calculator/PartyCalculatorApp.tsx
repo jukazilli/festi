@@ -358,6 +358,19 @@ export function PartyCalculatorApp() {
     window.location.href = '/planejamento';
   }
 
+  function handleCreateEventFromCalc() {
+    const cleanPlan: PartyPlan = {
+      ...plan,
+      items: plan.items.filter((i) => !i.archived),
+    };
+    const stored = writeSessionHandoff(cleanPlan);
+    if (!stored) {
+      setError('Não foi possível transferir o cardápio. Use Salvar neste dispositivo.');
+      return;
+    }
+    window.location.href = '/eventos?importDraft=1';
+  }
+
   function handleExitClick() {
     if (dirty) {
       setShowExitModal(true);
@@ -813,6 +826,9 @@ export function PartyCalculatorApp() {
                 <button type="button" className="btn" onClick={handleOpenPlanner}>
                   Gerar lista de compras e orçamento
                 </button>
+                <button type="button" className="btn btn--mint" onClick={handleCreateEventFromCalc}>
+                  Criar evento com este cardápio
+                </button>
                 <button type="button" className="btn btn--outline" onClick={handleSaveLocal}>
                   Salvar neste dispositivo
                 </button>
@@ -827,8 +843,8 @@ export function PartyCalculatorApp() {
             </div>
 
             <p className="small">
-              Sincronização em conta gratuita Satortenet e convites com RSVP entram nas próximas
-              fatias (Fatia 2 e Fatia 3).
+              O botão &ldquo;Criar evento com este cardápio&rdquo; leva sua lista para a conta
+              gratuita Satortenet (Fatia 2). Convites com RSVP entram na Fatia 3.
             </p>
           </div>
         )}
