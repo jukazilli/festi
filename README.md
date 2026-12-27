@@ -1,0 +1,22 @@
+# Festi
+
+Ferramenta web do ecossistema Satortenet para planejar festas e convidados, do cálculo de quantidades à organização de compras e orçamento.
+
+**Domínio planejado:** `festi.satortenet.com` (não publicado).  
+**Fase:** fundação documental e discovery inicial; sem app implementado, deploy, DNS ou banco novo.
+
+## Documentação
+- [Discovery inicial — R01](docs/DISCOVERY.md)
+- [Plano de execução e gates](docs/EXECUTION.md)
+- [Infraestrutura e integração Satortenet](docs/adr/0001-satortenet-infra.md)
+- [Método e decisões do agente](AGENTS.md)
+
+## Direção
+- Produto independente, não git submodule do hub.
+- Ferramentas públicas utilizáveis sem cadastro; conta Satortenet opcional para salvar.
+- Cloudflare e Neon, aproveitando o contrato central de identidade.
+- UI própria, Poppins, baixa carga cognitiva e fluxo multistep onde fizer sentido.
+- Conteúdo útil para aquisição orgânica; AdSense apenas nas superfícies elegíveis, após validação.
+- Sem ampliar escopo automaticamente: convidados identificados, RSVP, convites, presentes e pagamentos são hipóteses que exigem decisão específica.
+
+A documentação contém propostas e evidências documentais, não aprovação de PRD, protótipo, implementação, infraestrutura ou lançamento. Nenhum dado pessoal ou segredo deve entrar neste repositório público.
