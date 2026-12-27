@@ -7,6 +7,7 @@ import {
 } from './auth';
 import { checkDbHealth, type DbEnv } from './db';
 import { handleEventsRequest } from './events';
+import { handleHostInviteAndGuestRequest, handlePublicInviteRequest } from './invites';
 
 export interface AssetsBinding {
   fetch(input: Request | URL | string): Promise<Response>;
@@ -25,6 +26,7 @@ const PRIVATE_PATHS = [
   '/meus-planejamentos',
   '/eventos',
   '/entrar',
+  '/convite',
 ];
 
 const SECURITY_HEADERS: Readonly<Record<string, string>> = {
@@ -87,7 +89,7 @@ export default {
       return jsonResponse({
         ok: true,
         product: env.PRODUCT_ID ?? 'festi',
-        slice: '2-account-events',
+        slice: '3-invites-rsvp',
         env: env.ENV_NAME ?? 'local',
         db: health.db,
         festiAppRole: health.festiAppRole,
@@ -107,6 +109,21 @@ export default {
     }
     if (pathname === '/api/v1/auth/logout' && method === 'POST') {
       return handleAuthLogout(request, url, env, jsonResponse);
+    }
+
+    if (pathname.startsWith('/api/v1/public/invites/')) {
+      const publicResponse = await handlePublicInviteRequest(request, url, env, jsonResponse);
+      if (publicResponse) return publicResponse;
+    }
+
+    if (pathname.startsWith('/api/v1/events/')) {
+      const inviteGuestResponse = await handleHostInviteAndGuestRequest(
+        request,
+        url,
+        env,
+        jsonResponse,
+      );
+      if (inviteGuestResponse) return inviteGuestResponse;
     }
 
     if (pathname.startsWith('/api/v1/events')) {

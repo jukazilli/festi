@@ -28,7 +28,12 @@ import {
   type RevisionProposal,
   type ServiceMode,
 } from '../../domain/planning';
-import { getRemoteEvent, saveRemoteEventPlan } from '../../infrastructure/apiClient';
+import { evaluateRsvpSync, type FestiGuest } from '../../domain/invites';
+import {
+  getRemoteEvent,
+  listRemoteGuests,
+  saveRemoteEventPlan,
+} from '../../infrastructure/apiClient';
 import {
   consumeSessionHandoff,
   getSavedPlanById,
@@ -57,6 +62,8 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
     serverVersion: number;
   } | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [remoteGuests, setRemoteGuests] = useState<readonly FestiGuest[] | null>(null);
+  const [pendingProposeConfirmed, setPendingProposeConfirmed] = useState(false);
   const [hydrated, setHydrated] = useState(false);
   const [tab, setTab] = useState<WorkspaceTab>(initialTab);
   const [filter, setFilter] = useState<ShoppingFilter>('all');
@@ -126,7 +133,8 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
     if (eventId) {
       let active = true;
       setRemoteEventId(eventId);
-      getRemoteEvent(eventId).then((res) => {
+      const proposeConfirmed = params.get('proposeConfirmed') === '1';
+      Promise.all([getRemoteEvent(eventId), listRemoteGuests(eventId)]).then(([res, guestRes]) => {
         if (!active) return;
         if (!res.ok) {
           if (res.kind === 'unauthorized') {
@@ -141,6 +149,10 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
           return;
         }
         setRemotePlanVersion(res.value.planVersion);
+        if (guestRes.ok) {
+          setRemoteGuests(guestRes.value.guests);
+          if (proposeConfirmed) setPendingProposeConfirmed(true);
+        }
         if (res.value.plan) {
           setPlan(res.value.plan);
         } else {
@@ -228,7 +240,7 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
     setRemoteSaving(true);
     const result = await saveRemoteEventPlan(remoteEventId, {
       expectedVersion: remotePlanVersion,
-      countSource: 'estimated',
+      countSource: rsvpSync?.status === 'in_sync' ? 'confirmed' : 'estimated',
       plan,
     });
     setRemoteSaving(false);
@@ -627,6 +639,34 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
     showToast(`Premissas da v${snapshotVersion} restauradas (compras atuais mantidas).`);
   }
 
+  const rsvpSync = useMemo(
+    () => (remoteGuests ? evaluateRsvpSync(remoteGuests, plan.adults, plan.kids) : null),
+    [remoteGuests, plan.adults, plan.kids],
+  );
+
+  useEffect(() => {
+    if (!hydrated || !pendingProposeConfirmed || !rsvpSync) return;
+    setPendingProposeConfirmed(false);
+    if (rsvpSync.status === 'needs_revision') {
+      setReviseAdults(String(rsvpSync.proposedAdults));
+      setReviseKids(String(rsvpSync.proposedKids));
+      setReviseService(plan.serviceMode);
+      setReviseError('');
+      setPendingOpId(createId());
+      setShowReviseModal(true);
+    }
+  }, [hydrated, pendingProposeConfirmed, rsvpSync, plan.serviceMode]);
+
+  function openReviseWithConfirmed() {
+    if (!rsvpSync || rsvpSync.status !== 'needs_revision') return;
+    setReviseAdults(String(rsvpSync.proposedAdults));
+    setReviseKids(String(rsvpSync.proposedKids));
+    setReviseService(plan.serviceMode);
+    setReviseError('');
+    setPendingOpId(createId());
+    setShowReviseModal(true);
+  }
+
   const editingItem = plan.items.find((i) => i.id === editingItemId) ?? null;
   const buyItem = plan.items.find((i) => i.id === buyItemId) ?? null;
   const detailsItem = plan.items.find((i) => i.id === detailsItemId) ?? null;
@@ -692,6 +732,41 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
               ? `Sincronizado · plano v${remotePlanVersion}`
               : 'Novo cardápio do evento'}
           </span>
+        </div>
+      )}
+
+      {remoteEventId && rsvpSync?.status === 'blocked_unknown' && (
+        <div
+          className="alert alert--warn row-between no-print"
+          role="status"
+          style={{ marginBottom: '16px' }}
+        >
+          <span>
+            Há <strong>{rsvpSync.summary.confirmedUnknown}</strong> confirmado(s) sem classificação
+            (adulto ou criança). Classifique na lista de convidados antes de atualizar o cálculo.
+          </span>
+          <a
+            className="btn btn--outline btn--sm"
+            href={`/eventos?id=${encodeURIComponent(remoteEventId)}&tab=guests`}
+          >
+            Classificar convidados
+          </a>
+        </div>
+      )}
+
+      {remoteEventId && rsvpSync?.status === 'needs_revision' && (
+        <div
+          className="alert alert--lav row-between no-print"
+          role="status"
+          style={{ marginBottom: '16px' }}
+        >
+          <span>
+            Confirmações atualizadas: <strong>{rsvpSync.proposedAdults}</strong> adulto(s) e{' '}
+            <strong>{rsvpSync.proposedKids}</strong> criança(s) confirmados.
+          </span>
+          <button type="button" className="btn btn--sm" onClick={openReviseWithConfirmed}>
+            Revisar planejamento com confirmados
+          </button>
         </div>
       )}
 
@@ -1730,7 +1805,7 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
                 {reviseError}
               </div>
             )}
-            <div className="form-grid--3 form-grid">
+            <div className="form-grid">
               <div className="field">
                 <label htmlFor="revise-adults">Adultos</label>
                 <input
@@ -1753,7 +1828,7 @@ export function PlannerWorkspaceApp({ initialTab = 'summary' }: PlannerWorkspace
                   onChange={(e) => setReviseKids(e.target.value)}
                 />
               </div>
-              <div className="field">
+              <div className="field" style={{ gridColumn: '1 / -1' }}>
                 <label htmlFor="revise-service">Alimentação</label>
                 <select
                   id="revise-service"

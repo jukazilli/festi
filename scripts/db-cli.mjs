@@ -264,6 +264,105 @@ async function runVerifyRls(client) {
     }
     await client.query('RELEASE SAVEPOINT sp_audit_del');
     assertCheck('audit_log_append_only', auditDeleteBlocked);
+
+    // 6. Fatia 3: Convites, grupos RSVP, convidados e rate limit (se migration 002 aplicada)
+    const hasInvitesTable = (
+      await client.query("SELECT to_regclass('public.festi_invites') AS t")
+    ).rows[0].t;
+    if (hasInvitesTable) {
+      const publicTokenA = 'festi_test_public_token_a_1234567890';
+      const tokenDigestA = crypto.createHash('sha256').update(publicTokenA).digest('base64url');
+      const manageDigest1 = crypto.createHash('sha256').update('manage_token_group_1_1234567890').digest('base64url');
+      const manageDigestWrong = crypto.createHash('sha256').update('manage_token_wrong_9876543210').digest('base64url');
+
+      await client.query(
+        `INSERT INTO festi_invites (event_id, owner_user_id, public_token, token_digest, title, message, theme, max_guests_per_group)
+         VALUES ($1, $2, $3, $4, 'Convite A', 'Venha!', 'party', 4)`,
+        [eventA, userA, publicTokenA, tokenDigestA],
+      );
+
+      // 6a. Anônimo vê 0 linhas diretamente em festi_invites, festi_guest_groups e festi_guests
+      await client.query(`SELECT set_config('app.current_user_id', '', true)`);
+      const anonInv = (await client.query('SELECT count(*)::int AS c FROM festi_invites')).rows[0].c;
+      const anonGrp = (await client.query('SELECT count(*)::int AS c FROM festi_guest_groups')).rows[0].c;
+      const anonGst = (await client.query('SELECT count(*)::int AS c FROM festi_guests')).rows[0].c;
+      assertCheck(
+        'anon_sees_zero_invites_and_guests',
+        anonInv === 0 && anonGrp === 0 && anonGst === 0,
+        `invites=${anonInv},groups=${anonGrp},guests=${anonGst}`,
+      );
+
+      // 6b. Rate limit table inacessível diretamente por festi_app
+      let rlDirectBlocked = false;
+      await client.query('SAVEPOINT sp_rl_direct');
+      try {
+        await client.query('SELECT count(*) FROM festi_public_rate_limits');
+      } catch (err) {
+        rlDirectBlocked = err.code === '42501';
+        await client.query('ROLLBACK TO SAVEPOINT sp_rl_direct');
+      }
+      await client.query('RELEASE SAVEPOINT sp_rl_direct');
+      assertCheck('rate_limit_table_denied_direct', rlDirectBlocked);
+
+      // 6c. resolve_public_invite retorna metadados sem owner_user_id, public_token ou convidados
+      const resolvedInv = (
+        await client.query('SELECT resolve_public_invite($1) AS data', [tokenDigestA])
+      ).rows[0].data;
+      assertCheck(
+        'public_invite_no_pii_or_owner',
+        Boolean(resolvedInv) &&
+          resolvedInv.title === 'Convite A' &&
+          !('owner_user_id' in resolvedInv) &&
+          !('ownerUserId' in resolvedInv) &&
+          !('public_token' in resolvedInv) &&
+          !('publicToken' in resolvedInv) &&
+          !('guests' in resolvedInv),
+      );
+
+      // 6d. submit_public_rsvp anônimo cria grupo + convidados; resolve_rsvp_group isola grupo
+      const submitRes = (
+        await client.query(
+          `SELECT submit_public_rsvp($1, NULL, $2, 'idem-rls-1', $3::jsonb) AS data`,
+          [
+            tokenDigestA,
+            manageDigest1,
+            JSON.stringify([
+              { name: 'Ana Silva', ageGroup: 'adult', status: 'confirmed' },
+              { name: 'Léo Silva', ageGroup: 'kid', status: 'confirmed' },
+            ]),
+          ],
+        )
+      ).rows[0].data;
+      assertCheck(
+        'public_rsvp_submit_created',
+        submitRes?.ok === true && submitRes?.created === true && submitRes?.members?.length === 2,
+      );
+
+      const ownGroup = (
+        await client.query('SELECT resolve_rsvp_group($1, $2) AS data', [tokenDigestA, manageDigest1])
+      ).rows[0].data;
+      const wrongGroup = (
+        await client.query('SELECT resolve_rsvp_group($1, $2) AS data', [tokenDigestA, manageDigestWrong])
+      ).rows[0].data;
+      assertCheck(
+        'rsvp_group_isolation',
+        Array.isArray(ownGroup) && ownGroup.length === 2 && wrongGroup === null,
+      );
+
+      // 6e. Host B não vê convite nem convidados de Host A
+      await client.query(`SELECT set_config('app.current_user_id', $1, true)`, [userB]);
+      const hostBGuests = (await client.query('SELECT count(*)::int AS c FROM festi_guests')).rows[0].c;
+      const hostBInvites = (await client.query('SELECT count(*)::int AS c FROM festi_invites')).rows[0].c;
+      assertCheck(
+        'host_b_sees_zero_of_host_a_invites_guests',
+        hostBGuests === 0 && hostBInvites === 0,
+      );
+
+      // 6f. Host A vê os 2 convidados criados via RSVP
+      await client.query(`SELECT set_config('app.current_user_id', $1, true)`, [userA]);
+      const hostAGuests = (await client.query('SELECT count(*)::int AS c FROM festi_guests')).rows[0].c;
+      assertCheck('host_a_sees_rsvp_guests', hostAGuests === 2, `guests=${hostAGuests}`);
+    }
   } finally {
     await client.query('ROLLBACK');
   }

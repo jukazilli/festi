@@ -62,7 +62,7 @@ describe('Domínio de eventos (Fatia 2)', () => {
     if (!res.ok) expect(res.code).toBe('PAID_EXCEEDS_TOTAL');
   });
 
-  it('gera timeline R08 com convite/convidados marcados como Fatia 3', () => {
+  it('gera timeline R08 com convite/convidados ativos na Fatia 3', () => {
     const baseEvent: FestiEvent = {
       id: '11111111-1111-4111-8111-111111111111',
       kind: 'party',
@@ -85,9 +85,15 @@ describe('Domínio de eventos (Fatia 2)', () => {
 
     const steps = buildEventTimeline(baseEvent);
     expect(steps.length).toBe(5);
-    expect(steps.find((s) => s.key === 'invite')?.badge).toBe('Previsto · Fatia 3');
-    expect(steps.find((s) => s.key === 'guests')?.badge).toBe('Previsto · Fatia 3');
+    expect(steps.find((s) => s.key === 'invite')?.status).toBe('current');
+    expect(steps.find((s) => s.key === 'invite')?.actionLabel).toBe('Criar convite');
+    expect(steps.find((s) => s.key === 'guests')?.status).toBe('upcoming');
     expect(steps.find((s) => s.key === 'menu')?.status).toBe('current');
     expect(formatEventDatePtBr('2027-01-10')).toBe('10/01/2027');
+
+    const withRsvp = buildEventTimeline(baseEvent, { hasInvite: true, confirmedCount: 12 });
+    expect(withRsvp.find((s) => s.key === 'invite')?.status).toBe('done');
+    expect(withRsvp.find((s) => s.key === 'guests')?.status).toBe('done');
+    expect(withRsvp.find((s) => s.key === 'guests')?.description).toContain('12');
   });
 });

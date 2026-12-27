@@ -7,18 +7,23 @@ import {
   type AuthUser,
   type FestiEvent,
 } from '../../domain/events';
+import type { GuestSummaryCounts } from '../../domain/invites';
 import { createId, DOMAIN_LIMITS, type EventType, type PartyPlan } from '../../domain/planning';
 import {
   createRemoteEvent,
   deleteRemoteEvent,
   fetchAuthMe,
   getRemoteEvent,
+  getRemoteInvite,
   listRemoteEvents,
+  listRemoteGuests,
   logoutAccount,
   updateRemoteEvent,
 } from '../../infrastructure/apiClient';
 import { consumeSessionHandoff } from '../../infrastructure/localDraftStore';
 import { AccountGateView } from '../auth/AccountGateView';
+import { GuestListPanel } from '../invites/GuestListPanel';
+import { InviteEditorPanel } from '../invites/InviteEditorPanel';
 
 const EVENT_TYPES: readonly EventType[] = [
   'Aniversário',
@@ -30,9 +35,13 @@ const EVENT_TYPES: readonly EventType[] = [
 ];
 
 type ViewMode = 'loading' | 'unauth' | 'list' | 'create' | 'edit' | 'dashboard';
+type DashboardTab = 'overview' | 'invite' | 'guests';
 
 export function EventsApp() {
   const [mode, setMode] = useState<ViewMode>('loading');
+  const [dashboardTab, setDashboardTab] = useState<DashboardTab>('overview');
+  const [hasInvite, setHasInvite] = useState(false);
+  const [guestSummary, setGuestSummary] = useState<GuestSummaryCounts | null>(null);
   const [user, setUser] = useState<AuthUser | null>(null);
   const [events, setEvents] = useState<readonly FestiEvent[]>([]);
   const [selectedEvent, setSelectedEvent] = useState<FestiEvent | null>(null);
@@ -75,6 +84,10 @@ export function EventsApp() {
     const params = new URLSearchParams(window.location.search);
     const shouldImport = params.get('importDraft') === '1';
     const targetId = params.get('id');
+    const targetTab = params.get('tab');
+    if (targetTab === 'invite' || targetTab === 'guests' || targetTab === 'overview') {
+      setDashboardTab(targetTab);
+    }
     const handoff = shouldImport ? consumeSessionHandoff() : null;
 
     if (handoff) {
@@ -130,6 +143,25 @@ export function EventsApp() {
     return () => {
       active = false;
     };
+  }, []);
+
+  useEffect(() => {
+    if (mode !== 'dashboard' || !selectedEvent) return;
+    let active = true;
+    Promise.all([getRemoteInvite(selectedEvent.id), listRemoteGuests(selectedEvent.id)]).then(
+      ([invRes, gstRes]) => {
+        if (!active) return;
+        if (invRes.ok) setHasInvite(Boolean(invRes.value.invite));
+        if (gstRes.ok) setGuestSummary(gstRes.value.summary);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [mode, selectedEvent]);
+
+  const handleUnauthorized = useCallback(() => {
+    setMode('unauth');
   }, []);
 
   function openCreateForm() {
@@ -428,12 +460,22 @@ export function EventsApp() {
   }
 
   if (mode === 'dashboard' && selectedEvent) {
-    const timeline = buildEventTimeline(selectedEvent);
+    const timeline = buildEventTimeline(selectedEvent, {
+      hasInvite,
+      confirmedCount: guestSummary?.confirmed ?? 0,
+    });
     const totalEstimated = selectedEvent.estimatedAdults + selectedEvent.estimatedKids;
     return (
       <section className="app-shell" aria-label="Painel do evento">
         <div style={{ marginBottom: '10px' }}>
-          <button type="button" className="link-btn" onClick={() => setMode('list')}>
+          <button
+            type="button"
+            className="link-btn"
+            onClick={() => {
+              setDashboardTab('overview');
+              setMode('list');
+            }}
+          >
             Voltar para meus eventos
           </button>
         </div>
@@ -467,110 +509,199 @@ export function EventsApp() {
           </div>
         )}
 
-        <div className="card r8-event-card" style={{ marginBottom: '18px' }}>
-          <img
-            className="r8-event-thumb"
-            src="/images/party-cover.webp"
-            alt=""
-            width={96}
-            height={96}
+        <div className="r8-subtabs" role="tablist" aria-label="Seções do evento">
+          <button
+            type="button"
+            role="tab"
+            className="r8-subtab"
+            aria-selected={dashboardTab === 'overview'}
+            onClick={() => setDashboardTab('overview')}
+          >
+            Visão geral
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className="r8-subtab"
+            aria-selected={dashboardTab === 'invite'}
+            onClick={() => setDashboardTab('invite')}
+          >
+            Convite digital
+          </button>
+          <button
+            type="button"
+            role="tab"
+            className="r8-subtab"
+            aria-selected={dashboardTab === 'guests'}
+            onClick={() => setDashboardTab('guests')}
+          >
+            Convidados
+            {guestSummary && guestSummary.confirmed > 0 ? ` (${guestSummary.confirmed})` : ''}
+          </button>
+        </div>
+
+        {dashboardTab === 'invite' && (
+          <InviteEditorPanel
+            event={selectedEvent}
+            onUnauthorized={handleUnauthorized}
+            onToast={(msg) => {
+              if (msg.includes('Convite salvo')) setHasInvite(true);
+              showToast(msg);
+            }}
+            onOpenGuests={() => setDashboardTab('guests')}
           />
-          <div className="r8-event-title">
-            <h2>{selectedEvent.title}</h2>
-            <div className="actions-row" style={{ marginTop: '6px' }}>
-              <small style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                <Calendar size={14} aria-hidden="true" />
-                {formatEventDatePtBr(selectedEvent.eventDate)}
-              </small>
-              <span className="pill pill--lav">{selectedEvent.eventType}</span>
-              <span className="pill pill--muted">v{selectedEvent.version}</span>
+        )}
+
+        {dashboardTab === 'guests' && (
+          <GuestListPanel
+            event={selectedEvent}
+            onUnauthorized={handleUnauthorized}
+            onToast={showToast}
+            onSummaryChange={setGuestSummary}
+            onOpenInvite={() => setDashboardTab('invite')}
+          />
+        )}
+
+        {dashboardTab === 'overview' && (
+          <>
+            <div className="card r8-event-card" style={{ marginBottom: '18px' }}>
+              <img
+                className="r8-event-thumb"
+                src="/images/party-cover.webp"
+                alt=""
+                width={96}
+                height={96}
+              />
+              <div className="r8-event-title">
+                <h2>{selectedEvent.title}</h2>
+                <div className="actions-row" style={{ marginTop: '6px' }}>
+                  <small style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                    <Calendar size={14} aria-hidden="true" />
+                    {formatEventDatePtBr(selectedEvent.eventDate)}
+                  </small>
+                  <span className="pill pill--lav">{selectedEvent.eventType}</span>
+                  <span className="pill pill--muted">v{selectedEvent.version}</span>
+                </div>
+                {selectedEvent.rsvpDeadline && (
+                  <small style={{ display: 'block', marginTop: '4px' }}>
+                    Prazo de confirmação: {formatEventDatePtBr(selectedEvent.rsvpDeadline)}
+                  </small>
+                )}
+              </div>
             </div>
-            {selectedEvent.rsvpDeadline && (
-              <small style={{ display: 'block', marginTop: '4px' }}>
-                Prazo de confirmação: {formatEventDatePtBr(selectedEvent.rsvpDeadline)}
-              </small>
-            )}
-          </div>
-        </div>
 
-        <div className="kpi-grid kpi-grid--3" style={{ marginBottom: '20px' }}>
-          <div className="kpi-card">
-            <small>Total previsto</small>
-            <strong>{totalEstimated}</strong>
-          </div>
-          <div className="kpi-card">
-            <small>Adultos previstos</small>
-            <strong>{selectedEvent.estimatedAdults}</strong>
-          </div>
-          <div className="kpi-card kpi-card--mint">
-            <small>Crianças previstas</small>
-            <strong>{selectedEvent.estimatedKids}</strong>
-          </div>
-        </div>
+            <div className="kpi-grid kpi-grid--3" style={{ marginBottom: '20px' }}>
+              <div className="kpi-card">
+                <small>Total previsto</small>
+                <strong>{totalEstimated}</strong>
+              </div>
+              <div className="kpi-card kpi-card--mint">
+                <small>Confirmados</small>
+                <strong>{guestSummary?.confirmed ?? 0}</strong>
+              </div>
+              <div className="kpi-card">
+                <small>Pendentes / Não vão</small>
+                <strong>
+                  {guestSummary ? `${guestSummary.pending} / ${guestSummary.declined}` : '0 / 0'}
+                </strong>
+              </div>
+            </div>
 
-        <div className="r8-event-layout">
-          <div className="card">
-            <h3>Seu planejamento</h3>
-            <ul className="r8-timeline">
-              {timeline.map((step, index) => (
-                <li
-                  key={step.key}
-                  className={`r8-timeline__item r8-timeline__item--${step.status}`}
-                >
-                  <span className="r8-timeline__dot" aria-hidden="true">
-                    {step.status === 'done' ? <Check size={15} /> : index + 1}
+            <div className="r8-event-layout">
+              <div className="card">
+                <h3>Seu planejamento</h3>
+                <ul className="r8-timeline">
+                  {timeline.map((step, index) => (
+                    <li
+                      key={step.key}
+                      className={`r8-timeline__item r8-timeline__item--${step.status}`}
+                    >
+                      <span className="r8-timeline__dot" aria-hidden="true">
+                        {step.status === 'done' ? <Check size={15} /> : index + 1}
+                      </span>
+                      <div className="r8-timeline__content">
+                        <strong>{step.title}</strong>
+                        <small>{step.description}</small>
+                      </div>
+                      <div className="r8-timeline__action">
+                        {step.badge ? (
+                          <span className="pill pill--muted">{step.badge}</span>
+                        ) : step.key === 'event' ? (
+                          <button
+                            type="button"
+                            className="btn btn--outline btn--sm"
+                            onClick={() => openEditForm(selectedEvent)}
+                          >
+                            {step.actionLabel}
+                          </button>
+                        ) : step.key === 'invite' ? (
+                          <button
+                            type="button"
+                            className="btn btn--outline btn--sm"
+                            onClick={() => setDashboardTab('invite')}
+                          >
+                            {step.actionLabel}
+                          </button>
+                        ) : step.key === 'guests' ? (
+                          <button
+                            type="button"
+                            className="btn btn--outline btn--sm"
+                            onClick={() => setDashboardTab('guests')}
+                          >
+                            {step.actionLabel}
+                          </button>
+                        ) : step.actionHref && step.actionLabel ? (
+                          <a className="btn btn--outline btn--sm" href={step.actionHref}>
+                            {step.actionLabel}
+                          </a>
+                        ) : null}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="stack">
+                <div className="card stack" style={{ gap: '10px' }}>
+                  <h3>Convidados e convite</h3>
+                  <p className="small">
+                    {hasInvite
+                      ? `Convite ativo · ${guestSummary?.confirmed ?? 0} confirmado(s). Compartilhe o link e gerencie acompanhantes.`
+                      : 'Crie seu convite com 5 temas visuais R08 e receba confirmações sem login.'}
+                  </p>
+                  <div className="actions-row">
+                    <button
+                      type="button"
+                      className="btn btn--sm"
+                      onClick={() => setDashboardTab('invite')}
+                    >
+                      {hasInvite ? 'Abrir convite' : 'Criar convite'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn--outline btn--sm"
+                      onClick={() => setDashboardTab('guests')}
+                    >
+                      Convidados
+                    </button>
+                  </div>
+                </div>
+
+                <div className="card stack" style={{ gap: '10px' }}>
+                  <h3>Controle de acesso (QR)</h3>
+                  <p className="small">
+                    Status atual:{' '}
+                    <strong>{selectedEvent.accessControlEnabled ? 'Ativo' : 'Desativado'}</strong>.
+                    Emissão e validação segura server-side entram na Fatia 4.
+                  </p>
+                  <span className="pill pill--muted" style={{ justifySelf: 'start' }}>
+                    Previsto · Fatia 4
                   </span>
-                  <div className="r8-timeline__content">
-                    <strong>{step.title}</strong>
-                    <small>{step.description}</small>
-                  </div>
-                  <div className="r8-timeline__action">
-                    {step.badge ? (
-                      <span className="pill pill--muted">{step.badge}</span>
-                    ) : step.key === 'event' ? (
-                      <button
-                        type="button"
-                        className="btn btn--outline btn--sm"
-                        onClick={() => openEditForm(selectedEvent)}
-                      >
-                        {step.actionLabel}
-                      </button>
-                    ) : step.actionHref && step.actionLabel ? (
-                      <a className="btn btn--outline btn--sm" href={step.actionHref}>
-                        {step.actionLabel}
-                      </a>
-                    ) : null}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="stack">
-            <div className="card stack" style={{ gap: '10px' }}>
-              <h3>Convidados e convite</h3>
-              <p className="small">
-                Convite digital com temas R08, prazo de confirmação e lista centralizada de
-                acompanhantes chegam na Fatia 3.
-              </p>
-              <span className="pill pill--muted" style={{ justifySelf: 'start' }}>
-                Previsto · Fatia 3
-              </span>
+                </div>
+              </div>
             </div>
-
-            <div className="card stack" style={{ gap: '10px' }}>
-              <h3>Controle de acesso (QR)</h3>
-              <p className="small">
-                Status atual:{' '}
-                <strong>{selectedEvent.accessControlEnabled ? 'Ativo' : 'Desativado'}</strong>.
-                Emissão e validação segura server-side entram na Fatia 4.
-              </p>
-              <span className="pill pill--muted" style={{ justifySelf: 'start' }}>
-                Previsto · Fatia 4
-              </span>
-            </div>
-          </div>
-        </div>
+          </>
+        )}
 
         {showDeleteModal && (
           <div

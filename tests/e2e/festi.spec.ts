@@ -282,6 +282,50 @@ test.describe('Festi — Fatia 2 (Conta SSO, Multi-Eventos e Sincronização com
     });
 
     await page.route(
+      '**/api/v1/events/33333333-3333-4333-8333-333333333333/invite',
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            invite: null,
+            sharePath: null,
+            eventDefaults: {
+              title: 'Festa da Ana SSO',
+              eventDate: null,
+              rsvpDeadline: null,
+              location: '',
+              timezone: 'America/Sao_Paulo',
+              eventType: 'Aniversário',
+            },
+          }),
+        });
+      },
+    );
+
+    await page.route(
+      '**/api/v1/events/33333333-3333-4333-8333-333333333333/guests',
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            guests: [],
+            summary: {
+              total: 0,
+              confirmed: 0,
+              confirmedAdults: 0,
+              confirmedKids: 0,
+              confirmedUnknown: 0,
+              pending: 0,
+              declined: 0,
+            },
+          }),
+        });
+      },
+    );
+
+    await page.route(
       '**/api/v1/events/33333333-3333-4333-8333-333333333333/plan',
       async (route) => {
         if (nextSaveMode === 'unauth') {
@@ -346,9 +390,10 @@ test.describe('Festi — Fatia 2 (Conta SSO, Multi-Eventos e Sincronização com
     await expect(page.getByText('Cardápio importado da calculadora')).toBeVisible();
     await page.getByRole('button', { name: 'Salvar evento' }).click();
 
-    // 3. Painel do evento R08 com timeline e badges honestos
+    // 3. Painel do evento R08 com timeline ativa da Fatia 3 e badge honesto da Fatia 4
     await expect(page.getByRole('heading', { level: 2, name: 'Festa da Ana SSO' })).toBeVisible();
-    await expect(page.getByText('Previsto · Fatia 3').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Criar convite' }).first()).toBeVisible();
+    await expect(page.getByText('Previsto · Fatia 4').first()).toBeVisible();
     await page.getByRole('link', { name: 'Abrir cardápio' }).click();
 
     // 4. Planejador vinculado ao evento: salvar OK -> conflito 409 -> sessão expirada 401
@@ -366,5 +411,429 @@ test.describe('Festi — Fatia 2 (Conta SSO, Multi-Eventos e Sincronização com
     await page.getByRole('button', { name: 'Salvar na conta' }).click();
     await expect(page.getByText(/Sessão expirada/)).toBeVisible();
     await expect(page.getByRole('link', { name: 'Entrar novamente' })).toBeVisible();
+  });
+});
+
+test.describe('Festi — Fatia 3 (Convites R08, RSVP público sem login, Convidados e Revisão)', () => {
+  test('fluxo completo convite -> RSVP sem login -> recibo #g= -> bloqueio unknown -> revisão preservando compras', async ({
+    page,
+  }) => {
+    const evId = '44444444-4444-4444-8444-444444444444';
+    const inviteToken = 'festi_e2e_public_invite_token_123456';
+    const manageToken = 'festi_e2e_private_group_token_654321';
+    const eventData = {
+      id: evId,
+      kind: 'party',
+      title: 'Aniversário da Lia',
+      eventType: 'Aniversário',
+      eventDate: '2027-02-20',
+      rsvpDeadline: '2027-02-15',
+      timezone: 'America/Sao_Paulo',
+      location: 'Salão Lilás',
+      estimatedAdults: 10,
+      estimatedKids: 2,
+      accessControlEnabled: false,
+      status: 'active',
+      version: 1,
+      createdAt: '2026-12-27T12:00:00Z',
+      updatedAt: '2026-12-27T12:00:00Z',
+      hasPlan: true,
+      planVersion: 1,
+    };
+    let invite: Record<string, unknown> | null = null;
+    let guests: Array<{
+      id: string;
+      eventId: string;
+      groupId: string | null;
+      name: string;
+      ageGroup: 'adult' | 'kid' | 'unknown';
+      status: 'pending' | 'confirmed' | 'declined';
+      source: 'host' | 'rsvp';
+      createdAt: string;
+      updatedAt: string;
+    }> = [];
+    const plan: Record<string, unknown> = {
+      id: evId,
+      schemaVersion: 1,
+      version: 1,
+      title: 'Aniversário da Lia',
+      eventType: 'Aniversário',
+      eventDate: '2027-02-20',
+      serviceMode: 'no_main_meal',
+      adults: 10,
+      kids: 2,
+      targetBudgetCents: null,
+      appliedOperationIds: [],
+      durationMinutes: null,
+      items: [
+        {
+          id: 'item-cox',
+          name: 'Coxinha',
+          category: 'Salgados',
+          unit: 'un',
+          mode: 'per_guest',
+          adultMilli: 16000,
+          kidMilli: 8000,
+          manualTotalBase: null,
+          marginBp: 0,
+          packSizeBase: 100,
+          stockBase: 0,
+          quoteCents: 7000,
+          archived: false,
+          manualItem: false,
+          suggested: true,
+          suggestionGroup: null,
+          sourceRef: null,
+          acquisitions: [
+            {
+              id: 'acq-1',
+              qtyBase: 100,
+              totalCents: 6500,
+              paidCents: 6500,
+              refundCents: 0,
+              status: 'received',
+              date: '2026-12-27',
+              createdAt: '2026-12-27T12:00:00Z',
+              updatedAt: '2026-12-27T12:00:00Z',
+            },
+          ],
+        },
+      ],
+      extras: [],
+      revisions: [],
+      createdAt: '2026-12-27T12:00:00Z',
+      updatedAt: '2026-12-27T12:00:00Z',
+    };
+
+    const summarize = () => ({
+      total: guests.length,
+      confirmed: guests.filter((g) => g.status === 'confirmed').length,
+      confirmedAdults: guests.filter((g) => g.status === 'confirmed' && g.ageGroup === 'adult')
+        .length,
+      confirmedKids: guests.filter((g) => g.status === 'confirmed' && g.ageGroup === 'kid').length,
+      confirmedUnknown: guests.filter((g) => g.status === 'confirmed' && g.ageGroup === 'unknown')
+        .length,
+      pending: guests.filter((g) => g.status === 'pending').length,
+      declined: guests.filter((g) => g.status === 'declined').length,
+    });
+
+    await page.route('**/api/v1/auth/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          authenticated: true,
+          ssoConfigured: true,
+          user: {
+            id: '11111111-1111-4111-8111-111111111111',
+            email: 'lia@example.com',
+            displayName: 'Lia',
+            emailVerified: true,
+          },
+        }),
+      });
+    });
+
+    await page.route('**/api/v1/events', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ events: [eventData] }),
+      });
+    });
+
+    await page.route(`**/api/v1/events/${evId}`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ event: eventData, plan, planVersion: 1, countSource: 'estimated' }),
+      });
+    });
+
+    await page.route(`**/api/v1/events/${evId}/invite`, async (route) => {
+      if (route.request().method() === 'PUT') {
+        const body = JSON.parse(route.request().postData() ?? '{}') as Record<string, unknown>;
+        invite = {
+          eventId: evId,
+          publicToken: inviteToken,
+          title: body.title,
+          message: body.message ?? '',
+          location: body.location ?? '',
+          eventDate: body.eventDate ?? null,
+          rsvpDeadline: body.rsvpDeadline ?? null,
+          rsvpClosed: Boolean(body.rsvpClosed),
+          theme: body.theme ?? 'party',
+          maxGuestsPerGroup: Number(body.maxGuestsPerGroup ?? 6),
+          version: 1,
+          createdAt: '2026-12-27T12:00:00Z',
+          updatedAt: '2026-12-27T12:00:00Z',
+        };
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ invite, sharePath: `/convite?t=${inviteToken}` }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          invite,
+          sharePath: invite ? `/convite?t=${inviteToken}` : null,
+          eventDefaults: {
+            title: eventData.title,
+            eventDate: eventData.eventDate,
+            rsvpDeadline: eventData.rsvpDeadline,
+            location: eventData.location,
+            timezone: eventData.timezone,
+            eventType: eventData.eventType,
+          },
+        }),
+      });
+    });
+
+    await page.route(`**/api/v1/events/${evId}/guests`, async (route) => {
+      if (route.request().method() === 'POST') {
+        const body = JSON.parse(route.request().postData() ?? '{}') as {
+          name: string;
+          ageGroup: 'adult' | 'kid' | 'unknown';
+          status: 'pending' | 'confirmed' | 'declined';
+        };
+        const created = {
+          id: `g-${guests.length + 1}`,
+          eventId: evId,
+          groupId: null,
+          name: body.name,
+          ageGroup: body.ageGroup,
+          status: body.status,
+          source: 'host' as const,
+          createdAt: '2026-12-27T12:00:00Z',
+          updatedAt: '2026-12-27T12:00:00Z',
+        };
+        guests = [created, ...guests];
+        await route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ guest: created }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ guests, summary: summarize() }),
+      });
+    });
+
+    await page.route(`**/api/v1/events/${evId}/guests/*`, async (route) => {
+      const id = route.request().url().split('/').pop() ?? '';
+      if (route.request().method() === 'PATCH') {
+        const patch = JSON.parse(route.request().postData() ?? '{}') as Partial<{
+          ageGroup: 'adult' | 'kid' | 'unknown';
+          status: 'pending' | 'confirmed' | 'declined';
+        }>;
+        guests = guests.map((g) => (g.id === id ? { ...g, ...patch } : g));
+        const updated = guests.find((g) => g.id === id);
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ guest: updated }),
+        });
+        return;
+      }
+      guests = guests.filter((g) => g.id !== id);
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true }),
+      });
+    });
+
+    await page.route(`**/api/v1/public/invites/${inviteToken}`, async (route) => {
+      const grpHeader = route.request().headers()['x-festi-group-token'];
+      const ownGroup =
+        grpHeader === manageToken ? guests.filter((g) => g.groupId === 'grp-1') : null;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          invite: {
+            title: invite?.title ?? eventData.title,
+            message: invite?.message ?? '',
+            location: invite?.location ?? '',
+            eventDate: invite?.eventDate ?? null,
+            rsvpDeadline: invite?.rsvpDeadline ?? null,
+            rsvpClosed: Boolean(invite?.rsvpClosed),
+            theme: invite?.theme ?? 'party',
+            maxGuestsPerGroup: invite?.maxGuestsPerGroup ?? 6,
+            timezone: 'America/Sao_Paulo',
+            eventType: 'Aniversário',
+            isOpen: !invite?.rsvpClosed,
+            closedReason: invite?.rsvpClosed ? 'manual' : null,
+          },
+          ownGroup: ownGroup
+            ? ownGroup.map((m) => ({
+                id: m.id,
+                name: m.name,
+                ageGroup: m.ageGroup === 'kid' ? 'kid' : 'adult',
+                status: m.status === 'declined' ? 'declined' : 'confirmed',
+              }))
+            : null,
+        }),
+      });
+    });
+
+    await page.route(`**/api/v1/public/invites/${inviteToken}/rsvp`, async (route) => {
+      const body = JSON.parse(route.request().postData() ?? '{}') as {
+        members: Array<{
+          name: string;
+          ageGroup: 'adult' | 'kid';
+          status: 'confirmed' | 'declined';
+        }>;
+      };
+      const grpHeader = route.request().headers()['x-festi-group-token'];
+      const isEdit = grpHeader === manageToken;
+      guests = [
+        ...guests.filter((g) => g.groupId !== 'grp-1'),
+        ...body.members.map((m, i) => ({
+          id: `rsvp-${i + 1}`,
+          eventId: evId,
+          groupId: 'grp-1',
+          name: m.name,
+          ageGroup: m.ageGroup,
+          status: m.status,
+          source: 'rsvp' as const,
+          createdAt: '2026-12-27T12:00:00Z',
+          updatedAt: '2026-12-27T12:00:00Z',
+        })),
+      ];
+      await route.fulfill({
+        status: isEdit ? 200 : 201,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          created: !isEdit,
+          replayed: false,
+          members: body.members.map((m, i) => ({ id: `rsvp-${i + 1}`, ...m })),
+          ...(isEdit ? {} : { manageToken }),
+        }),
+      });
+    });
+
+    // 1. Host cria convite no wizard de 3 etapas escolhendo tema Fotográfico
+    await page.goto(`/eventos?id=${evId}&tab=invite`);
+    await expect(page.getByRole('heading', { name: 'Convite digital' })).toBeVisible();
+    await page.getByLabel('Sua mensagem').fill('Venha comemorar com a gente!');
+    await page.getByRole('button', { name: 'Continuar' }).click();
+    await page.getByRole('button', { name: /Fotográfico/ }).click();
+    await page.getByRole('button', { name: 'Salvar e ver link' }).click();
+    await expect(page.getByLabel('Link público do convite')).toHaveValue(
+      new RegExp(`/convite\\?t=${inviteToken}`),
+    );
+
+    // 2. Auditoria axe-core na aba de convite
+    const invAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      invAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'),
+    ).toEqual([]);
+
+    // 3. Convidado anônimo abre /convite?t=... e confirma 1 adulto + 1 criança sem login
+    await page.goto(`/convite?t=${inviteToken}`);
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      'content',
+      'noindex, nofollow',
+    );
+    await expect(page.getByRole('heading', { level: 2, name: 'Aniversário da Lia' })).toBeVisible();
+    await page.getByLabel('Seu nome').fill('Carlos Mendes');
+    await page.getByRole('button', { name: /Adicionar acompanhante/ }).click();
+    await page.getByRole('textbox', { name: 'Acompanhante 1' }).fill('Sofi Mendes');
+    await page.getByRole('button', { name: 'Criança' }).nth(1).click();
+    await page.getByRole('button', { name: 'Confirmar presença' }).click();
+    await expect(page.getByText('Resposta registrada!')).toBeVisible();
+    await expect(page).toHaveURL(new RegExp(`#g=${manageToken}`));
+
+    // Auditoria axe-core na página pública /convite
+    const pubAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      pubAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'),
+    ).toEqual([]);
+
+    // 4. Host vê confirmados, adiciona um "unknown" -> bloqueia -> classifica -> propõe revisão
+    await page.goto(`/eventos?id=${evId}&tab=guests`);
+    await expect(page.getByText('Carlos Mendes')).toBeVisible();
+    await expect(page.getByText('Sofi Mendes')).toBeVisible();
+    await page.getByLabel('Nome', { exact: true }).fill('Tio Marcos');
+    await page.getByLabel('Faixa etária', { exact: true }).selectOption('unknown');
+    await page.getByLabel('Status', { exact: true }).selectOption('confirmed');
+    await page.getByRole('button', { name: 'Adicionar convidado' }).click();
+    await expect(page.getByText(/Sem classificação: 1/)).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Planejar cardápio com confirmados' }),
+    ).toBeDisabled();
+
+    // Auditoria axe-core na aba de convidados
+    const gstAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      gstAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'),
+    ).toEqual([]);
+
+    // Classifica Tio Marcos como adulto -> libera CTA -> planejador abre modal de revisão!
+    await page.getByLabel('Faixa etária de Tio Marcos').selectOption('adult');
+    await page.getByRole('link', { name: 'Planejar cardápio com confirmados' }).click();
+    await page.waitForURL(`**/planejamento?eventId=${evId}&proposeConfirmed=1`);
+    const revDialog = page.getByRole('dialog');
+    await expect(revDialog).toBeVisible();
+    await expect(revDialog.getByLabel('Adultos')).toHaveValue('2');
+    await expect(revDialog.getByLabel('Crianças')).toHaveValue('1');
+    await revDialog.getByRole('button', { name: 'Aplicar revisão' }).click();
+
+    await expect(page.locator('header.app-head')).toContainText(
+      '3 convidados (2 adultos · 1 crianças) · v2',
+    );
+    await page.getByRole('tab', { name: /Compras/ }).click();
+    await expect(page.getByRole('button', { name: /Compras \(1\)/ })).toBeVisible();
+  });
+
+  test('página /convite sem overflow horizontal em 360, 390, 768 e 1280', async ({ page }) => {
+    const inviteToken = 'festi_e2e_resp_token_1234567890';
+    await page.route(`**/api/v1/public/invites/${inviteToken}`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          invite: {
+            title: 'Noite de Comemoração da Bia',
+            message: 'Esperamos você!',
+            location: 'Terraço Festi',
+            eventDate: '2027-03-10',
+            rsvpDeadline: '2027-03-01',
+            rsvpClosed: false,
+            theme: 'night',
+            maxGuestsPerGroup: 6,
+            timezone: 'America/Sao_Paulo',
+            eventType: 'Aniversário',
+            isOpen: true,
+            closedReason: null,
+          },
+          ownGroup: null,
+        }),
+      });
+    });
+
+    for (const vp of VIEWPORTS) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto(`/convite?t=${inviteToken}`);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, `Overflow em /convite (${vp.name})`).toBeLessThanOrEqual(1);
+    }
   });
 });

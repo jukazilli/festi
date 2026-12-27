@@ -1382,7 +1382,8 @@ small,
     box-shadow: 0 10px 26px rgba(93, 58, 151, 0.09);
   }
   .blog-card:hover,
-  .r8-event-list-item:hover {
+  .r8-event-list-item:hover,
+  .theme-tile:hover {
     border-color: #bc9de6;
   }
 }
@@ -1705,6 +1706,327 @@ small,
   }
   .wizard-foot .btn {
     flex: 1 1 auto;
+  }
+}
+
+/* Invites, Themes (R08) & RSVP */
+.r8-subtabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.r8-subtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--white);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.r8-subtab[aria-selected='true'] {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: var(--white);
+}
+
+.r8-subtab:active {
+  transform: scale(0.98);
+}
+
+.mod-progress {
+  display: flex;
+  gap: 7px;
+  margin: 12px 0 8px;
+}
+
+.mod-progress span {
+  height: 5px;
+  flex: 1;
+  background: var(--line);
+  border-radius: 6px;
+}
+
+.mod-progress span.on {
+  background: var(--brand);
+}
+
+.mod-two {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 22px;
+  align-items: start;
+}
+
+.mod-preview {
+  background: #eeebf3;
+  border-radius: 24px;
+  padding: 18px;
+}
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.theme-tile {
+  display: grid;
+  gap: 7px;
+  text-align: left;
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  padding: 8px;
+  background: var(--white);
+  color: var(--ink);
+  transition: border-color 0.15s ease;
+}
+
+.theme-tile[aria-pressed='true'] {
+  border-color: var(--brand);
+  background: var(--lav-soft);
+}
+
+.theme-tile:active {
+  transform: scale(0.99);
+}
+
+.theme-tile small {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.theme-art {
+  height: 82px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 30px;
+  position: relative;
+  overflow: hidden;
+}
+
+.theme-romance {
+  background:
+    radial-gradient(circle at 25% 20%, #fff3e4, transparent 55%),
+    linear-gradient(135deg, #dfc9ae, #fce2e8);
+  box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.55);
+}
+
+.theme-party {
+  background:
+    radial-gradient(circle at 20% 25%, #fff4a8, transparent 32%),
+    radial-gradient(circle at 80% 65%, #fb99bb, transparent 50%),
+    linear-gradient(135deg, #b0d8ff, #d7befd);
+}
+
+.theme-nature {
+  background:
+    radial-gradient(circle at 75% 25%, #fcf4dd, transparent 42%),
+    linear-gradient(130deg, #b6d4b8, #d8e5c4);
+}
+
+.theme-night {
+  background:
+    radial-gradient(circle at 20% 20%, #b4a5ff, transparent 40%),
+    linear-gradient(140deg, #212044, #644b96);
+  color: #fff;
+}
+
+.theme-photo {
+  background: #f5e0d7 url('/images/party-cover.webp') center 54% / cover no-repeat;
+}
+
+.invite-card {
+  max-width: 430px;
+  margin: 0 auto;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--white);
+  box-shadow: 0 12px 34px rgba(37, 33, 56, 0.08);
+}
+
+.invite-cover {
+  height: 152px;
+  display: grid;
+  place-items: center;
+  font-size: 52px;
+  position: relative;
+  overflow: hidden;
+}
+
+.invite-cover--romance {
+  box-shadow:
+    inset 0 0 0 8px rgba(255, 255, 255, 0.45),
+    inset 0 0 0 10px rgba(175, 134, 114, 0.35);
+}
+
+.invite-cover--night::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle at 18% 28%, rgba(255, 255, 255, 0.9) 1.5px, transparent 2px),
+    radial-gradient(circle at 78% 22%, rgba(255, 255, 255, 0.8) 1.5px, transparent 2px),
+    radial-gradient(circle at 64% 72%, rgba(255, 255, 255, 0.7) 1.2px, transparent 2px),
+    radial-gradient(circle at 30% 78%, rgba(255, 255, 255, 0.65) 1.5px, transparent 2px);
+  pointer-events: none;
+}
+
+.invite-inner {
+  padding: 22px;
+}
+
+.invite-title {
+  text-align: center;
+  padding-bottom: 16px;
+}
+
+.invite-title h2 {
+  font-size: 26px;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+
+.invite-title p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin-top: 8px;
+}
+
+.invite-location {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 10px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.invite-deadline {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 10px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--lav-soft);
+  color: var(--brand-dark);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.invite-form {
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.invite-names {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.invite-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: #f6f4fa;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+
+.invite-brand {
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 18px;
+}
+
+.r8-share-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.r8-share-row input {
+  flex: 1 1 240px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #bfb3cf;
+  background: var(--white);
+  color: var(--ink);
+}
+
+.r8-guest-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.r8-guest-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.r8-guest-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.r8-guest-controls select {
+  min-height: 36px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--white);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.r8-public-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 24px 14px 48px;
+  background:
+    radial-gradient(circle at 12% 10%, #efe6ff, transparent 48%),
+    radial-gradient(circle at 88% 85%, #dcf7e9, transparent 45%), var(--bg);
+}
+
+@media (max-width: 760px) {
+  .mod-two {
+    grid-template-columns: 1fr;
+  }
+  .mod-preview {
+    padding: 12px;
+  }
+  .invite-inner {
+    padding: 18px;
   }
 }
 

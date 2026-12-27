@@ -61,6 +61,34 @@ export async function withUserTransaction<T>(
   }
 }
 
+export async function withAnonymousTransaction<T>(
+  env: DbEnv,
+  fn: (client: QueryableClient) => Promise<T>,
+): Promise<T> {
+  if (typeof env.__dbRunner === 'function') {
+    return env.__dbRunner(null, fn);
+  }
+  const connectionString = env.HYPERDRIVE?.connectionString;
+  if (!connectionString) {
+    throw new Error('db_not_configured');
+  }
+  const client = new Client({ connectionString });
+  await client.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SET LOCAL ROLE festi_app');
+    await client.query(`SELECT set_config('app.current_user_id', '', true)`);
+    const result = await fn(client as unknown as QueryableClient);
+    await client.query('COMMIT');
+    return result;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    await client.end().catch(() => {});
+  }
+}
+
 export async function checkDbHealth(env: DbEnv): Promise<{
   readonly db: 'connected' | 'unconfigured' | 'error';
   readonly festiAppRole: boolean;

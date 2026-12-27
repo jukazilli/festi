@@ -77,3 +77,31 @@ Sem deploy, sem alteração de DNS, sem banco remoto, sem modificação em `juka
 - `docs/design/prototypes/r08/`: 11/11 hashes SHA-256 intactos.
 - Inspeção visual desktop/mobile realizada em `/entrar` e `/eventos`; corrigidos sobreposição da linha da timeline em 390px e largura dos badges no painel lateral desktop.
 
+---
+
+## Registro de execução — Staging Cloudflare/Neon + Fatia 3 (27/12/2026)
+
+- Branch base staging: `feat/festi-slice-2-account-events` (`881a059`).
+- Branch Fatia 3: `feat/festi-slice-3-invites-rsvp`.
+- **Sem** alteração em `festi.satortenet.com` DNS, sem deploy de produção, sem alteração em `.env.production`, sem alteração em `docs/design/prototypes/r08/` e sem AdSense.
+
+### Infraestrutura Staging (Parte A)
+- **Neon Staging:** `ep-silent-heart-b6wqicyv.c-2.sa-east-1.aws.neon.tech/neondb` (`.env`, gitignored) migrado até `002_festi_invites_rsvp.sql`; role `festi_app` (`bypassrls=false`).
+- **Cloudflare Hyperdrive:** `festi-neon-staging` (`220d92ed5b8e4de493d4e62bb4a50133`, `--caching-disabled=true`, `--sslmode=require`).
+- **Cloudflare Worker Staging:** `festi-staging` (`https://festi-staging.smkahrun01.workers.dev`), vinculado a `HYPERDRIVE` e `ACCOUNT_SERVICE` (`satortenet-account`), com `X-Robots-Tag: noindex, nofollow` global fora de produção.
+- **Pendência no `7venbox` (isolada por segurança):** o repositório local `c:\projetos\7venbox` possuía alterações concorrentes não commitadas em 18 arquivos (incluindo `apps/account/worker/index.ts`). Ele foi mantido intacto. Para concluir o callback SSO ponta a ponta em staging, adicionar `'https://festi-staging.smkahrun01.workers.dev'` em `SSO_ALLOWED_CLIENTS.festi` em `7venbox/apps/account/worker/index.ts` no próximo deploy coordenado do `satortenet-account`.
+
+### Fatia 3 — Convites Digitais R08, RSVP Público sem Login, Lista de Convidados e Revisão
+- [ADR 0006](adr/0006-convites-rsvp-e-privacidade.md): token opaco separado do `event_id`, recibo privado por grupo em `#g=<manageToken>` (hash SHA-256 no banco), zero lista nominal pública, homônimos permitidos entre grupos distintos, prazo inclusivo no fuso IANA do evento, rate limit em PostgreSQL e proposta de revisão sem sobrescrita silenciosa.
+- **Banco (`db/002_festi_invites_rsvp.sql` + `.down.sql`):** tabelas `festi_invites`, `festi_guest_groups`, `festi_guests` (`ENABLE/FORCE ROW LEVEL SECURITY`) e `festi_public_rate_limits` (sem acesso direto por `festi_app`), funções `SECURITY DEFINER` mínimas (`check_festi_public_rate_limit`, `resolve_public_invite`, `resolve_rsvp_group`, `submit_public_rsvp`), auditoria append-only sem PII atualizada.
+- **Verificação RLS em staging (`pnpm db:verify-rls`):** **12/12 PASS** (rolled back cleanly).
+- **Domínio puro (`src/domain/invites/`):** validação de convites (5 temas R08, prazo `<= eventDate`, regra de reabertura), RSVP de grupo (limite e dedupe local ao grupo), resumo de contagens, `isDeadlineExpired` por timezone e `evaluateRsvpSync` (bloqueia importação automática se houver `confirmedUnknown > 0`).
+- **Worker (`worker/{db,invites,index}.ts`):** `withAnonymousTransaction`, rotas autenticadas do host (`/invite`, `/invite/rotate-token`, `/guests`, `/guests/:guestId`) com CSRF e RLS, rotas públicas rate-limited (`/api/v1/public/invites/:token` e `/rsvp` com `X-Festi-Group-Token`), `/convite` adicionado a `PRIVATE_PATHS` (`noindex, nofollow`, `private, no-store`, `Referrer-Policy: no-referrer`), `/api/v1/health` atualizado para `slice: '3-invites-rsvp'`.
+- **UI R08 (`src/components/invites/`, `src/pages/convite.astro`, `EventsApp.tsx`, `PlannerWorkspaceApp.tsx`):** 5 temas visuais (`party`, `romance`, `nature`, `night`, `photo`), wizard de 3 etapas com prévia ao vivo, página pública `/convite` sem login com link de recibo `#g=...`, abas `Visão geral | Convite digital | Convidados` no painel do evento, KPIs ao vivo e banner/aviso de sincronização no planejador abrindo o modal de Revisão com diff (preservando compras, estoque, cotações e extras; `countSource: 'confirmed'` quando em sincronia).
+
+### Evidências verificadas
+- `pnpm check`: **passou** (`format:check`, `lint` 0 erros, `astro check` 56 arquivos 0 erros/warnings/hints, `tsc` app & worker, Vitest 8/8 arquivos & 45/45 testes, build SSG de 13 páginas).
+- `pnpm test:e2e`: **9/9 testes passaram** (Fatia 1, Fatia 2, Fatia 3 completa, responsividade `360/390/768/1280` sem overflow, `axe-core` WCAG 2.2 AA com 0 violações críticas/sérias em todas as rotas incluindo `/convite`, aba de convite e aba de convidados).
+- Inspeção visual desktop/mobile realizada em editor de convites (temas), lista de convidados, banner de revisão no planejador e `/convite`; corrigidos recorte do `<select>` de alimentação no modal de revisão e quebra de linha dos chips no mobile `/convite`.
+- Staging Worker (`festi-staging`) validado ao vivo em `/api/v1/health` (`db: "connected"`, `festiAppRole: true`, `ssoBound: true`) e `/convite` (`noindex, nofollow`).
+

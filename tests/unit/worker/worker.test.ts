@@ -19,7 +19,7 @@ describe('Cloudflare Worker Festi (Fatia 2)', () => {
     expect(data).toMatchObject({
       ok: true,
       product: 'festi',
-      slice: '2-account-events',
+      slice: '3-invites-rsvp',
       db: 'unconfigured',
       festiAppRole: false,
       ssoBound: false,
@@ -33,13 +33,14 @@ describe('Cloudflare Worker Festi (Fatia 2)', () => {
     expect(res.status).toBe(404);
   });
 
-  it('aplica noindex, no-store e no-referrer em rotas privadas do workspace, conta e eventos', async () => {
+  it('aplica noindex, no-store e no-referrer em rotas privadas do workspace, conta, eventos e convite', async () => {
     for (const path of [
       '/planejamento',
       '/meus-planejamentos',
       '/lista-de-compras-e-orcamento',
       '/eventos',
       '/entrar',
+      '/convite',
     ]) {
       const res = await worker.fetch(new Request(`https://festi.satortenet.com${path}`), {
         ASSETS: makeMockAssets(),

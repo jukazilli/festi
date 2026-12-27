@@ -6,6 +6,17 @@ import type {
   FestiEvent,
   UpdateEventInput,
 } from '../domain/events/types';
+import type {
+  CreateGuestInput,
+  FestiGuest,
+  FestiInvite,
+  GuestSummaryCounts,
+  PublicInviteView,
+  PublicRsvpMemberInput,
+  RsvpGroupMember,
+  UpdateGuestInput,
+  UpsertInviteInput,
+} from '../domain/invites/types';
 import type { PartyPlan } from '../domain/planning/types';
 
 export interface AuthMeResponse {
@@ -78,7 +89,7 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<ApiResul
 
   if (res.status === 401) return { ok: false, kind: 'unauthorized', message };
   if (res.status === 404) return { ok: false, kind: 'not_found', message };
-  if (res.status === 400 || res.status === 413 || res.status === 415) {
+  if (res.status === 400 || res.status === 413 || res.status === 415 || res.status === 422) {
     return { ok: false, kind: 'validation', message };
   }
   if (res.status === 409) {
@@ -151,5 +162,119 @@ export function saveRemoteEventPlan(
 export function deleteRemoteEvent(eventId: string): Promise<ApiResult<{ ok: true }>> {
   return apiRequest<{ ok: true }>(`/api/v1/events/${encodeURIComponent(eventId)}`, {
     method: 'DELETE',
+  });
+}
+
+export interface InviteResponse {
+  readonly invite: FestiInvite | null;
+  readonly sharePath: string | null;
+  readonly eventDefaults: {
+    readonly title: string;
+    readonly eventDate: string | null;
+    readonly rsvpDeadline: string | null;
+    readonly location: string;
+    readonly timezone: string;
+    readonly eventType: string;
+  };
+}
+
+export function getRemoteInvite(eventId: string): Promise<ApiResult<InviteResponse>> {
+  return apiRequest<InviteResponse>(`/api/v1/events/${encodeURIComponent(eventId)}/invite`);
+}
+
+export function saveRemoteInvite(
+  eventId: string,
+  input: UpsertInviteInput,
+): Promise<ApiResult<{ invite: FestiInvite; sharePath: string }>> {
+  return apiRequest<{ invite: FestiInvite; sharePath: string }>(
+    `/api/v1/events/${encodeURIComponent(eventId)}/invite`,
+    {
+      method: 'PUT',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function rotateRemoteInviteToken(
+  eventId: string,
+): Promise<ApiResult<{ invite: FestiInvite; sharePath: string }>> {
+  return apiRequest<{ invite: FestiInvite; sharePath: string }>(
+    `/api/v1/events/${encodeURIComponent(eventId)}/invite/rotate-token`,
+    { method: 'POST' },
+  );
+}
+
+export function listRemoteGuests(
+  eventId: string,
+): Promise<ApiResult<{ guests: readonly FestiGuest[]; summary: GuestSummaryCounts }>> {
+  return apiRequest<{ guests: readonly FestiGuest[]; summary: GuestSummaryCounts }>(
+    `/api/v1/events/${encodeURIComponent(eventId)}/guests`,
+  );
+}
+
+export function createRemoteGuest(
+  eventId: string,
+  input: CreateGuestInput,
+): Promise<ApiResult<{ guest: FestiGuest }>> {
+  return apiRequest<{ guest: FestiGuest }>(`/api/v1/events/${encodeURIComponent(eventId)}/guests`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function updateRemoteGuest(
+  eventId: string,
+  guestId: string,
+  input: UpdateGuestInput,
+): Promise<ApiResult<{ guest: FestiGuest }>> {
+  return apiRequest<{ guest: FestiGuest }>(
+    `/api/v1/events/${encodeURIComponent(eventId)}/guests/${encodeURIComponent(guestId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(input),
+    },
+  );
+}
+
+export function deleteRemoteGuest(
+  eventId: string,
+  guestId: string,
+): Promise<ApiResult<{ ok: true }>> {
+  return apiRequest<{ ok: true }>(
+    `/api/v1/events/${encodeURIComponent(eventId)}/guests/${encodeURIComponent(guestId)}`,
+    { method: 'DELETE' },
+  );
+}
+
+export function fetchPublicInvite(
+  token: string,
+  groupToken?: string | null,
+): Promise<ApiResult<{ invite: PublicInviteView; ownGroup: readonly RsvpGroupMember[] | null }>> {
+  return apiRequest<{ invite: PublicInviteView; ownGroup: readonly RsvpGroupMember[] | null }>(
+    `/api/v1/public/invites/${encodeURIComponent(token)}`,
+    groupToken ? { headers: { 'X-Festi-Group-Token': groupToken } } : undefined,
+  );
+}
+
+export function submitPublicRsvp(
+  token: string,
+  payload: {
+    readonly members: readonly PublicRsvpMemberInput[];
+    readonly idempotencyKey?: string;
+  },
+  groupToken?: string | null,
+): Promise<
+  ApiResult<{
+    ok: true;
+    created: boolean;
+    replayed: boolean;
+    members: readonly RsvpGroupMember[];
+    manageToken?: string;
+  }>
+> {
+  return apiRequest(`/api/v1/public/invites/${encodeURIComponent(token)}/rsvp`, {
+    method: 'POST',
+    ...(groupToken ? { headers: { 'X-Festi-Group-Token': groupToken } } : {}),
+    body: JSON.stringify(payload),
   });
 }
