@@ -1,0 +1,75 @@
+---
+import { getCollection, render } from 'astro:content';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+export async function getStaticPaths() {
+  const posts = await getCollection('blog');
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post },
+  }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+---
+
+<BaseLayout
+  title={`${post.data.title} — Festi`}
+  description={post.data.description}
+  activeNav="blog"
+>
+  <article class="app-shell app-shell--narrow">
+    <p style="margin-bottom: 14px;">
+      <a class="link-btn" href="/blog">Voltar ao guia</a>
+    </p>
+    <header class="stack" style="margin-bottom: 26px;">
+      <span class="pill pill--lav" style="align-self: flex-start;">{post.data.category}</span>
+      <h1>{post.data.title}</h1>
+      <p style="font-size: 18px;">{post.data.description}</p>
+      <p class="small">
+        {post.data.author} · Atualizado em {post.data.updatedAt.split('-').reverse().join('/')} ·{
+          ' '
+        }
+        {post.data.readingMinutes} min de leitura
+      </p>
+    </header>
+
+    <div class="prose">
+      <Content />
+    </div>
+
+    <section class="card" style="margin-top: 32px;" aria-labelledby="fontes-titulo">
+      <h2 id="fontes-titulo" style="font-size: 18px; margin-bottom: 10px;">Fontes consultadas</h2>
+      <ul style="margin: 0; padding-left: 20px; display: grid; gap: 6px;">
+        {
+          post.data.sources.map((src) => (
+            <li>
+              <a href={src.url} target="_blank" rel="noopener noreferrer">
+                {src.label}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+      <p class="small" style="margin-top: 10px;">
+        As referências são pontos de partida contextualizados e não substituem orientação de
+        fornecedores, nutricionistas ou planejamento específico do seu evento.
+      </p>
+    </section>
+
+    <section class="guide-band" style="margin-top: 28px; grid-template-columns: 1fr;">
+      <div>
+        <h2>Coloque em prática agora</h2>
+        <p style="margin-bottom: 16px;">
+          Use a calculadora gratuita sem cadastro e leve o resultado direto para sua lista de
+          compras.
+        </p>
+        <div class="hero-actions">
+          <a class="btn" href={post.data.ctaHref}>{post.data.ctaLabel}</a>
+          <a class="btn btn--outline" href="/blog">Mais guias</a>
+        </div>
+      </div>
+    </section>
+  </article>
+</BaseLayout>

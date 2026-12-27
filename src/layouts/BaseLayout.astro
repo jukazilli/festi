@@ -1,0 +1,160 @@
+---
+import '../styles/tokens.css';
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+  noindex?: boolean;
+  canonicalPath?: string;
+  activeNav?: 'home' | 'calc' | 'planner' | 'saved' | 'blog';
+  showNotice?: boolean;
+  noticeText?: string;
+}
+
+const {
+  title,
+  description,
+  noindex = false,
+  canonicalPath,
+  activeNav,
+  showNotice = false,
+  noticeText = 'Ferramenta pública sem cadastro · dados salvos apenas neste dispositivo quando você escolhe salvar.',
+} = Astro.props;
+
+const canonicalUrl = new URL(
+  canonicalPath ?? Astro.url.pathname,
+  Astro.site ?? 'https://festi.satortenet.com',
+).href;
+---
+
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta name="robots" content={noindex ? 'noindex, nofollow' : 'index, follow'} />
+    <meta name="referrer" content={noindex ? 'no-referrer' : 'strict-origin-when-cross-origin'} />
+    {!noindex && <link rel="canonical" href={canonicalUrl} />}
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    {!noindex && <meta property="og:url" content={canonicalUrl} />}
+    <meta property="og:image" content="https://festi.satortenet.com/images/party-cover.webp" />
+    <meta name="theme-color" content="#7350b6" />
+    <link rel="alternate" type="application/rss+xml" title="Festi Blog" href="/blog/feed.xml" />
+  </head>
+  <body>
+    <a class="skip-link" href="#conteudo-principal">Ir para o conteúdo principal</a>
+
+    <header class="top">
+      <div class="wrap nav">
+        <a class="brand" href="/" aria-label="Festi, início">
+          <span class="brand-mark" aria-hidden="true">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.6"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9"></path>
+            </svg>
+          </span>
+          <span>festi.</span>
+        </a>
+
+        <nav class="nav-links" aria-label="Navegação principal">
+          <a
+            class="nav-link"
+            href="/calculadora-de-festa"
+            aria-current={activeNav === 'calc' ? 'page' : undefined}
+          >
+            Calculadora
+          </a>
+          <a
+            class="nav-link"
+            href="/planejamento"
+            aria-current={activeNav === 'planner' ? 'page' : undefined}
+          >
+            Planejador
+          </a>
+          <a
+            class="nav-link"
+            href="/meus-planejamentos"
+            aria-current={activeNav === 'saved' ? 'page' : undefined}
+          >
+            Meus planos
+          </a>
+          <a class="nav-link" href="/blog" aria-current={activeNav === 'blog' ? 'page' : undefined}>
+            Blog
+          </a>
+          <a class="btn btn--sm" href="/calculadora-de-festa" style="margin-left: 6px;">
+            Calcular festa
+          </a>
+        </nav>
+
+        <details class="nav-mobile">
+          <summary aria-label="Abrir menu de navegação">
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M4 7h16M4 12h16M4 17h16"></path>
+            </svg>
+          </summary>
+          <div class="nav-mobile__drawer" role="navigation" aria-label="Menu móvel">
+            <a href="/" aria-current={activeNav === 'home' ? 'page' : undefined}>Início</a>
+            <a href="/calculadora-de-festa" aria-current={activeNav === 'calc' ? 'page' : undefined}
+              >Calculadora de festa</a
+            >
+            <a href="/planejamento" aria-current={activeNav === 'planner' ? 'page' : undefined}
+              >Planejador e orçamento</a
+            >
+            <a href="/lista-de-compras-e-orcamento">Lista de compras direta</a>
+            <a href="/meus-planejamentos" aria-current={activeNav === 'saved' ? 'page' : undefined}
+              >Meus planos</a
+            >
+            <a href="/blog" aria-current={activeNav === 'blog' ? 'page' : undefined}>Blog</a>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    {showNotice && <div class="notice-bar">{noticeText}</div>}
+
+    <main id="conteudo-principal">
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="wrap site-footer__row">
+        <div>
+          <strong>festi.</strong> · Parte do ecossistema <a
+            href="https://satortenet.com"
+            rel="noopener noreferrer">Satortenet</a
+          >
+        </div>
+        <div class="site-footer__links">
+          <a href="/calculadora-de-festa">Calculadora</a>
+          <a href="/planejamento">Planejador</a>
+          <a href="/meus-planejamentos">Meus planos</a>
+          <a href="/blog">Guia de planejamento</a>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

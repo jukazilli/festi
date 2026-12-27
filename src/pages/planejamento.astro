@@ -1,0 +1,15 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { PlannerWorkspaceApp } from '../components/workspace/PlannerWorkspaceApp';
+---
+
+<BaseLayout
+  title="Planejamento, Compras e Orçamento — Festi"
+  description="Gerencie estoque prévio, embalagens, encomendas, pagamentos e revisões do seu planejamento de festa localmente."
+  noindex={true}
+  activeNav="planner"
+  showNotice={true}
+  noticeText="Planejamento privado no seu dispositivo · nada é enviado a servidores nesta etapa."
+>
+  <PlannerWorkspaceApp client:load initialTab="summary" />
+</BaseLayout>

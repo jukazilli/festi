@@ -1,0 +1,15 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { SavedPlansApp } from '../components/saved/SavedPlansApp';
+---
+
+<BaseLayout
+  title="Meus Planejamentos — Festi"
+  description="Abra, renomeie, duplique ou exclua planejamentos salvos neste dispositivo."
+  noindex={true}
+  activeNav="saved"
+  showNotice={true}
+  noticeText="Rascunhos salvos somente neste navegador. Conta Satortenet com sincronização entra na Fatia 2."
+>
+  <SavedPlansApp client:load />
+</BaseLayout>

@@ -1,0 +1,13 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { PartyCalculatorApp } from '../components/calculator/PartyCalculatorApp';
+---
+
+<BaseLayout
+  title="Calculadora de Festa — Festi"
+  description="Estime quantidades de salgados, doces, bolo e bebidas por tipo de alimentação com sugestões editáveis e sem precisar de cadastro."
+  activeNav="calc"
+  showNotice={true}
+>
+  <PartyCalculatorApp client:load />
+</BaseLayout>

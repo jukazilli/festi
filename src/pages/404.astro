@@ -1,0 +1,21 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout
+  title="Página não encontrada — Festi"
+  description="O endereço solicitado não existe no Festi."
+  noindex={true}
+>
+  <section class="app-shell app-shell--narrow" style="text-align: center; padding: 64px 0;">
+    <div class="card stack" style="justify-items: center;">
+      <span class="pill pill--lav">404</span>
+      <h1>Página não encontrada</h1>
+      <p>O link pode ter mudado ou não estar disponível nesta etapa.</p>
+      <div class="actions-row" style="justify-content: center;">
+        <a class="btn" href="/">Ir para o início</a>
+        <a class="btn btn--outline" href="/calculadora-de-festa">Abrir calculadora</a>
+      </div>
+    </div>
+  </section>
+</BaseLayout>

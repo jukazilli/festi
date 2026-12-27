@@ -1,0 +1,44 @@
+@import '@fontsource/nunito-sans/400.css';
+@import '@fontsource/nunito-sans/500.css';
+@import '@fontsource/nunito-sans/600.css';
+@import '@fontsource/nunito-sans/700.css';
+@import '@fontsource/nunito-sans/800.css';
+@import '@fontsource/nunito-sans/900.css';
+
+:root {
+  /* Identidade Festi R08 aprovada */
+  --ink: #302544;
+  --muted: #5d556a;
+  --brand: #7350b6;
+  --brand-dark: #54368d;
+  --lav: #eee4fa;
+  --lav-soft: #f6efff;
+  --paper: #fcfafc;
+  --line: #e7dfef;
+  --line-strong: #d7cbe6;
+  --white: #ffffff;
+
+  --mint: #62c99b;
+  --mint-soft: #e2f7ed;
+  --mint-dark: #186446;
+  --green: #146a45;
+
+  --rose: #f4dce8;
+  --rose-soft: #fdf1f7;
+
+  --warning: #7d4e08;
+  --warning-bg: #fff3dc;
+  --danger: #9f2735;
+  --danger-bg: #fbe9eb;
+
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 26px;
+  --radius-hero: 36px;
+
+  --shadow-card: 0 6px 24px rgba(73, 51, 110, 0.055);
+  --shadow-btn: 0 5px 12px rgba(115, 80, 182, 0.16);
+  --shadow-modal: 0 24px 64px rgba(48, 37, 68, 0.24);
+  --focus-ring: 0 0 0 3px #9b78d8;
+}
