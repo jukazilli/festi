@@ -15,7 +15,11 @@
       "/lista-de-compras-e-orcamento",
       "/lista-de-compras-e-orcamento/*",
       "/meus-planejamentos",
-      "/meus-planejamentos/*"
+      "/meus-planejamentos/*",
+      "/eventos",
+      "/eventos/*",
+      "/entrar",
+      "/entrar/*"
     ]
   },
   "vars": {
