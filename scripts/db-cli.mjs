@@ -29,10 +29,23 @@ function loadEnvFile(filePath) {
   return vars;
 }
 
+function normalizePgConnectionString(rawUrl) {
+  const parsed = new URL(rawUrl);
+  if (parsed.protocol !== 'postgres:' && parsed.protocol !== 'postgresql:') {
+    throw new Error('URL de banco inválida: esperado postgresql:// ou postgres://.');
+  }
+  parsed.searchParams.delete('channel_binding');
+  const sslMode = parsed.searchParams.get('sslmode');
+  if (sslMode === 'require' || sslMode === null) {
+    parsed.searchParams.set('sslmode', 'verify-full');
+  }
+  return parsed.toString();
+}
+
 function getDirectConnectionString() {
   const fileVars = loadEnvFile(ENV_PATH);
   const direct = process.env.DATABASE_URL_DIRECT || fileVars.DATABASE_URL_DIRECT || '';
-  if (direct) return direct;
+  if (direct) return normalizePgConnectionString(direct);
   const pooled = process.env.DATABASE_URL || fileVars.DATABASE_URL || '';
   if (!pooled) {
     throw new Error('DATABASE_URL ou DATABASE_URL_DIRECT não configurado em .env');
@@ -41,7 +54,7 @@ function getDirectConnectionString() {
   if (u.hostname.includes('-pooler.')) {
     u.hostname = u.hostname.replace('-pooler.', '.');
   }
-  return u.toString();
+  return normalizePgConnectionString(u.toString());
 }
 
 function safeHostSummary(connStr) {
@@ -250,8 +263,9 @@ async function main() {
   console.log(`Neon target: ${safeHostSummary(connStr)}`);
   const client = new Client({
     connectionString: connStr,
-    ssl: true,
-    connectionTimeoutMillis: 10000,
+    ssl: { rejectUnauthorized: true },
+    connectionTimeoutMillis: 15_000,
+    query_timeout: 30_000,
   });
   await client.connect();
   try {
