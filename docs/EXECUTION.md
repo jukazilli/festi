@@ -3,7 +3,7 @@
 | Gate | Entrega | Estado |
 |---|---|---|
 | 0 | Git independente, fundação, recuperação do portfólio e inventário de infraestrutura | Concluído documentalmente |
-| 1 | Discovery específico, benchmark funcional, demanda, públicos, escopo e PRD | R01 documental, resto pendente |
+| 1 | Discovery específico, benchmark funcional, demanda, públicos, escopo e PRD | R01/R02 entregues; benchmark E2 parcial, volume e validação N=0; decisão P0 pendente |
 | 2 | Regras, RF/RNF, ADRs, arquitetura e critérios de aceite | Pendente |
 | 3 | Protótipo navegável UI/UX com estados e validação pelo titular | Pendente |
 | 4 | Provisionamento staging, implementação incremental, regressão e segurança | Pendente de escopo e autorização |
@@ -20,4 +20,4 @@
 - Git: pequenas mudanças verificadas, não sobrescrever trabalhos de outros agentes. Nunca incluir dados pessoais, segredos ou arquivos de ambiente. Repo público.
 
 ## Próximo incremento
-Executar discovery R02, fechar o problema central e submeter ao responsável uma proposta de P0 e diferenciais. Não interpretar criação de repositório como autorização de lançamento.
+[R02](research/rodada-02/README.md) concluída no escopo documental e testes públicos parciais. Submeter P0-A + P0-B condicional ao responsável, medir demanda e validar tarefas antes de fechar PRD/RF/RNF. Não interpretar criação de repositório como autorização de lançamento.

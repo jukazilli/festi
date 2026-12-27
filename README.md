@@ -7,6 +7,7 @@ Ferramenta web do ecossistema Satortenet para planejar festas e convidados, do c
 
 ## Documentação
 - [Discovery inicial — R01](docs/DISCOVERY.md)
+- [Discovery R02 — benchmark, intenção de busca e proposta de P0](docs/research/rodada-02/README.md)
 - [Plano de execução e gates](docs/EXECUTION.md)
 - [Infraestrutura e integração Satortenet](docs/adr/0001-satortenet-infra.md)
 - [Método e decisões do agente](AGENTS.md)

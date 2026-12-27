@@ -54,3 +54,6 @@ Fonte: páginas públicas dos próprios produtos, sem teste de interface, sem au
 
 ## Métricas propostas
 Conclusão do planejamento, tempo até lista útil, erros de unidade/valores, revisão sem perda de dados, entendimento do total conhecido vs completo; 4/5 participantes concluem tarefa em teste exploratório como alvo, não resultado. Posterior: retenção de planos com consentimento, aquisição orgânica real e custos. Não adicionar metas fictícias de tráfego ou AdSense.
+
+## Atualização R02 (26/12/2026)
+Consultar [Rodada 02](research/rodada-02/README.md): benchmark documental ampliado, dois testes públicos E2 parciais, intenção de busca (volume ND), proposta P0-A / P0-B condicional e listas de presentes posterior. N=0. Aguardando decisão do responsável; não autoriza PRD final, protótipo ou infraestrutura.
