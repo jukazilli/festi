@@ -9,9 +9,28 @@ const { Client } = pg;
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
-const ENV_PATH = path.join(ROOT_DIR, '.env');
 const MIGRATIONS_DIR = path.join(ROOT_DIR, 'db');
 const ADVISORY_LOCK_KEY = 73521008;
+
+function resolveTargetEnv(argv) {
+  let envName = 'staging';
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg.startsWith('--env=')) {
+      envName = arg.slice('--env='.length).trim().toLowerCase();
+    } else if (arg === '--env' && argv[i + 1]) {
+      envName = String(argv[i + 1]).trim().toLowerCase();
+      i += 1;
+    }
+  }
+  if (envName === 'prod' || envName === 'production') {
+    return { name: 'production', filePath: path.join(ROOT_DIR, '.env.production') };
+  }
+  if (envName === 'staging' || envName === 'stage') {
+    return { name: 'staging', filePath: path.join(ROOT_DIR, '.env') };
+  }
+  throw new Error(`Ambiente inválido "${envName}". Use --env=staging ou --env=production.`);
+}
 
 function loadEnvFile(filePath) {
   const vars = {};
@@ -42,13 +61,15 @@ function normalizePgConnectionString(rawUrl) {
   return parsed.toString();
 }
 
-function getDirectConnectionString() {
-  const fileVars = loadEnvFile(ENV_PATH);
+function getDirectConnectionString(envFilePath) {
+  const fileVars = loadEnvFile(envFilePath);
   const direct = process.env.DATABASE_URL_DIRECT || fileVars.DATABASE_URL_DIRECT || '';
   if (direct) return normalizePgConnectionString(direct);
   const pooled = process.env.DATABASE_URL || fileVars.DATABASE_URL || '';
   if (!pooled) {
-    throw new Error('DATABASE_URL ou DATABASE_URL_DIRECT não configurado em .env');
+    throw new Error(
+      `DATABASE_URL ou DATABASE_URL_DIRECT não configurado em ${path.basename(envFilePath)}`,
+    );
   }
   const u = new URL(pooled);
   if (u.hostname.includes('-pooler.')) {
@@ -257,10 +278,13 @@ async function runVerifyRls(client) {
 async function main() {
   const command = process.argv[2] || 'status';
   if (!['status', 'migrate', 'verify-rls'].includes(command)) {
-    throw new Error('Uso: node scripts/db-cli.mjs <status|migrate|verify-rls>');
+    throw new Error(
+      'Uso: node scripts/db-cli.mjs <status|migrate|verify-rls> [--env=staging|production]',
+    );
   }
-  const connStr = getDirectConnectionString();
-  console.log(`Neon target: ${safeHostSummary(connStr)}`);
+  const targetEnv = resolveTargetEnv(process.argv.slice(3));
+  const connStr = getDirectConnectionString(targetEnv.filePath);
+  console.log(`[${targetEnv.name}] Neon target: ${safeHostSummary(connStr)}`);
   const client = new Client({
     connectionString: connStr,
     ssl: { rejectUnauthorized: true },
