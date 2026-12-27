@@ -3,9 +3,10 @@
 Ferramenta web do ecossistema Satortenet para planejar festas e convidados, do cálculo de quantidades à organização de compras e orçamento.
 
 **Domínio planejado:** `festi.satortenet.com` (não publicado).  
-**Fase:** discovery R03 e PRD candidato; sem app implementado, deploy, DNS ou banco novo.
+**Fase:** R04 protótipo navegável v01 em revisão; sem app de produção, DNS ou banco novo.
 
 ## Documentação
+- [Protótipo R04 v01 e guia de teste](docs/design/prototypes/festi/v01/README.md)
 - [Discovery inicial — R01](docs/DISCOVERY.md)
 - [Discovery R02 — benchmark, intenção de busca e proposta de P0](docs/research/rodada-02/README.md)
 - [PRD candidato, RF/RNF](docs/product/PRD.md)

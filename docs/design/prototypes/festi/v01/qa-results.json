@@ -1,0 +1,38 @@
+{
+  "checks": [
+    {
+      "name": "Home links and four-step wizard",
+      "status": "pass"
+    },
+    {
+      "name": "Demo totals and purchased ledger",
+      "status": "pass"
+    },
+    {
+      "name": "Revision 50 to 40: no duplicate purchase",
+      "status": "pass"
+    },
+    {
+      "name": "Order receipt changes same record",
+      "status": "pass"
+    },
+    {
+      "name": "Cancel with partial refund; preserve paid and coverage",
+      "status": "pass"
+    },
+    {
+      "name": "Unknown quote vs explicit zero and manual quantity conversion",
+      "status": "pass"
+    },
+    {
+      "name": "Explicit save, reload, and duplicate without ledger",
+      "status": "pass"
+    },
+    {
+      "name": "Responsive no horizontal overflow at 360, 390, 768, 1280",
+      "status": "pass"
+    }
+  ],
+  "errors": [],
+  "scope": "browser prototype only"
+}
