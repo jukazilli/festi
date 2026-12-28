@@ -19,11 +19,11 @@ describe('Cloudflare Worker Festi (Fatia 2)', () => {
     expect(data).toMatchObject({
       ok: true,
       product: 'festi',
-      slice: '6-complete-scope-release-prep',
+      version: '1.0.0',
       db: 'unconfigured',
       festiAppRole: false,
       ssoBound: false,
-      persistence: 'local-opt-in',
+      persistence: 'unavailable',
     });
   });
 

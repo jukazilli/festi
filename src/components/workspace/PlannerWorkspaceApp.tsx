@@ -28,17 +28,18 @@ import {
   type RevisionProposal,
   type ServiceMode,
 } from '../../domain/planning';
+import type { FestiEvent } from '../../domain/events';
 import { evaluateRsvpSync, type FestiGuest } from '../../domain/invites';
 import {
+  createRemoteEvent,
+  fetchAuthMe,
   getRemoteEvent,
+  listRemoteEvents,
   listRemoteGuests,
   saveRemoteEventPlan,
 } from '../../infrastructure/apiClient';
-import {
-  consumeSessionHandoff,
-  getSavedPlanById,
-  savePlanLocally,
-} from '../../infrastructure/localDraftStore';
+import { consumeSessionHandoff } from '../../infrastructure/localDraftStore';
+import { AccountGateView } from '../auth/AccountGateView';
 import { ExportModal } from '../ui/ExportModal';
 
 type WorkspaceTab = 'summary' | 'shopping' | 'budget';
@@ -56,7 +57,9 @@ export function PlannerWorkspaceApp({
   const [plan, setPlan] = useState<PartyPlan>(() =>
     createEmptyPlan({ title: 'Minha festa', adults: 10, kids: 0 }),
   );
-  const [storageRevision, setStorageRevision] = useState<number | null>(null);
+  const [authChecked, setAuthChecked] = useState(Boolean(embeddedEventId));
+  const [authenticated, setAuthenticated] = useState(Boolean(embeddedEventId));
+  const [accountEvents, setAccountEvents] = useState<readonly FestiEvent[]>([]);
   const [remoteEventId, setRemoteEventId] = useState<string | null>(null);
   const [remotePlanVersion, setRemotePlanVersion] = useState<number | null>(null);
   const [remoteSaving, setRemoteSaving] = useState(false);
@@ -134,11 +137,27 @@ export function PlannerWorkspaceApp({
       setTab(urlTab);
     }
 
-    if (eventId) {
-      let active = true;
-      setRemoteEventId(eventId);
-      const proposeConfirmed = params.get('proposeConfirmed') === '1';
-      Promise.all([getRemoteEvent(eventId), listRemoteGuests(eventId)]).then(([res, guestRes]) => {
+    let active = true;
+
+    async function loadStandalone() {
+      const authRes = await fetchAuthMe();
+      if (!active) return;
+      if (!authRes.ok || !authRes.value.authenticated) {
+        setAuthenticated(false);
+        setAuthChecked(true);
+        setHydrated(true);
+        return;
+      }
+      setAuthenticated(true);
+      setAuthChecked(true);
+
+      if (eventId) {
+        setRemoteEventId(eventId);
+        const proposeConfirmed = params.get('proposeConfirmed') === '1';
+        const [res, guestRes] = await Promise.all([
+          getRemoteEvent(eventId),
+          listRemoteGuests(eventId),
+        ]);
         if (!active) return;
         if (!res.ok) {
           if (res.kind === 'unauthorized') {
@@ -172,30 +191,70 @@ export function PlannerWorkspaceApp({
           );
         }
         setHydrated(true);
-      });
+        return;
+      }
+
+      const handoff = consumeSessionHandoff();
+      if (handoff) {
+        setPlan(handoff);
+      }
+      const evRes = await listRemoteEvents();
+      if (!active) return;
+      if (evRes.ok) {
+        setAccountEvents(evRes.value.events);
+      }
+      setHydrated(true);
+    }
+
+    if (embeddedEventId) {
+      setRemoteEventId(embeddedEventId);
+      const proposeConfirmed = params.get('proposeConfirmed') === '1';
+      Promise.all([getRemoteEvent(embeddedEventId), listRemoteGuests(embeddedEventId)]).then(
+        ([res, guestRes]) => {
+          if (!active) return;
+          if (!res.ok) {
+            if (res.kind === 'unauthorized') {
+              setSessionExpired(true);
+              setGlobalError(
+                'Sua sessão expirou. Entre novamente para carregar ou salvar este evento.',
+              );
+            } else {
+              setGlobalError(res.message);
+            }
+            setHydrated(true);
+            return;
+          }
+          setRemotePlanVersion(res.value.planVersion);
+          if (guestRes.ok) {
+            setRemoteGuests(guestRes.value.guests);
+            if (proposeConfirmed) setPendingProposeConfirmed(true);
+          }
+          if (res.value.plan) {
+            setPlan(res.value.plan);
+          } else {
+            setPlan(
+              createEmptyPlan({
+                id: res.value.event.id,
+                title: res.value.event.title,
+                eventType: res.value.event.eventType,
+                eventDate: res.value.event.eventDate,
+                adults: res.value.event.estimatedAdults,
+                kids: res.value.event.estimatedKids,
+              }),
+            );
+          }
+          setHydrated(true);
+        },
+      );
       return () => {
         active = false;
       };
     }
 
-    const handoff = consumeSessionHandoff();
-    if (handoff) {
-      setPlan(handoff);
-      setStorageRevision(null);
-      setHydrated(true);
-      return;
-    }
-    const openId = params.get('id');
-    if (openId) {
-      const found = getSavedPlanById(openId);
-      if (found.ok && found.value) {
-        setPlan(found.value.plan);
-        setStorageRevision(found.value.storageRevision);
-      } else if (!found.ok) {
-        setGlobalError(found.message);
-      }
-    }
-    setHydrated(true);
+    void loadStandalone();
+    return () => {
+      active = false;
+    };
   }, [embeddedEventId]);
 
   const summary = useMemo(() => computeBudgetSummary(plan), [plan]);
@@ -225,25 +284,44 @@ export function PlannerWorkspaceApp({
     window.setTimeout(() => setToast((cur) => (cur === msg ? '' : cur)), 3400);
   }
 
-  function handleSaveLocal() {
-    setGlobalError('');
-    const result = savePlanLocally(plan, { expectedStorageRevision: storageRevision });
-    if (!result.ok) {
-      setGlobalError(result.message);
-      return;
-    }
-    setStorageRevision(result.value.storageRevision);
-    showToast('Salvo neste dispositivo.');
-  }
-
   async function handleSaveRemote() {
-    if (!remoteEventId) return;
     setGlobalError('');
     setRemoteConflict(null);
     setSessionExpired(false);
     setRemoteSaving(true);
-    const result = await saveRemoteEventPlan(remoteEventId, {
-      expectedVersion: remotePlanVersion,
+
+    let targetEventId = remoteEventId;
+    let targetVersion = remotePlanVersion;
+
+    if (!targetEventId) {
+      const createRes = await createRemoteEvent({
+        kind: plan.eventType === 'Casamento' ? 'wedding' : 'party',
+        title: plan.title.trim() || 'Minha festa',
+        eventType: plan.eventType,
+        eventDate: plan.eventDate,
+        rsvpDeadline: null,
+        location: '',
+        estimatedAdults: plan.adults,
+        estimatedKids: plan.kids,
+        idempotencyKey: createId(),
+      });
+      if (!createRes.ok) {
+        setRemoteSaving(false);
+        if (createRes.kind === 'unauthorized') {
+          setSessionExpired(true);
+          setGlobalError('Sua sessão expirou. Exporte ou entre novamente para salvar.');
+          return;
+        }
+        setGlobalError(createRes.message);
+        return;
+      }
+      targetEventId = createRes.value.event.id;
+      targetVersion = null;
+      setRemoteEventId(targetEventId);
+    }
+
+    const result = await saveRemoteEventPlan(targetEventId, {
+      expectedVersion: targetVersion,
       countSource: rsvpSync?.status === 'in_sync' ? 'confirmed' : 'estimated',
       plan,
     });
@@ -251,9 +329,7 @@ export function PlannerWorkspaceApp({
     if (!result.ok) {
       if (result.kind === 'unauthorized') {
         setSessionExpired(true);
-        setGlobalError(
-          'Sua sessão expirou. Seu rascunho continua em memória; exporte ou entre novamente.',
-        );
+        setGlobalError('Sua sessão expirou. Exporte ou entre novamente para salvar.');
         return;
       }
       if (result.kind === 'conflict' && result.currentPlan && result.currentVersion !== undefined) {
@@ -269,6 +345,13 @@ export function PlannerWorkspaceApp({
     }
     setRemotePlanVersion(result.value.planVersion);
     setPlan(result.value.plan);
+    if (!embeddedEventId && typeof window !== 'undefined') {
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}?eventId=${encodeURIComponent(targetEventId)}`,
+      );
+    }
     showToast(`Salvo na conta Satortenet (plano v${result.value.planVersion}).`);
   }
 
@@ -675,7 +758,7 @@ export function PlannerWorkspaceApp({
   const buyItem = plan.items.find((i) => i.id === buyItemId) ?? null;
   const detailsItem = plan.items.find((i) => i.id === detailsItemId) ?? null;
 
-  if (!hydrated) {
+  if (!hydrated || !authChecked) {
     return embeddedEventId ? (
       <div className="card">
         <p>Carregando planejamento...</p>
@@ -687,6 +770,14 @@ export function PlannerWorkspaceApp({
         </div>
       </section>
     );
+  }
+
+  if (!embeddedEventId && !authenticated) {
+    const returnTo =
+      typeof window !== 'undefined'
+        ? `${window.location.pathname}${window.location.search}`
+        : '/planejamento';
+    return <AccountGateView standalone={false} returnTo={returnTo} />;
   }
 
   const Wrapper = embeddedEventId ? 'div' : 'section';
@@ -710,20 +801,14 @@ export function PlannerWorkspaceApp({
             <button type="button" className="btn btn--secondary btn--sm" onClick={openReviseModal}>
               Revisar planejamento
             </button>
-            {remoteEventId ? (
-              <button
-                type="button"
-                className="btn btn--mint btn--sm"
-                disabled={remoteSaving}
-                onClick={handleSaveRemote}
-              >
-                {remoteSaving ? 'Salvando...' : 'Salvar na conta'}
-              </button>
-            ) : (
-              <button type="button" className="btn btn--mint btn--sm" onClick={handleSaveLocal}>
-                Salvar neste dispositivo
-              </button>
-            )}
+            <button
+              type="button"
+              className="btn btn--mint btn--sm"
+              disabled={remoteSaving}
+              onClick={handleSaveRemote}
+            >
+              {remoteSaving ? 'Salvando...' : 'Salvar na conta'}
+            </button>
             <button
               type="button"
               className="btn btn--outline btn--sm"
@@ -762,6 +847,32 @@ export function PlannerWorkspaceApp({
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {!embeddedEventId && !remoteEventId && accountEvents.length > 0 && (
+        <div className="alert alert--lav row-between no-print" style={{ marginBottom: '16px' }}>
+          <span>
+            Quer editar um evento já salvo na sua conta ou prefere o{' '}
+            <a href="/eventos?novo=1">planejador passo a passo</a>?
+          </span>
+          <select
+            aria-label="Abrir evento existente"
+            defaultValue=""
+            onChange={(e) => {
+              if (e.target.value) {
+                window.location.href = `${window.location.pathname}?eventId=${encodeURIComponent(e.target.value)}`;
+              }
+            }}
+            style={{ maxWidth: '240px' }}
+          >
+            <option value="">Escolher evento...</option>
+            {accountEvents.map((ev) => (
+              <option key={ev.id} value={ev.id}>
+                {ev.title}
+              </option>
+            ))}
+          </select>
         </div>
       )}
 
@@ -819,10 +930,14 @@ export function PlannerWorkspaceApp({
           role="alert"
           style={{ marginBottom: '16px' }}
         >
-          <span>Sessão expirada. Exporte ou salve neste dispositivo antes de sair.</span>
+          <span>Sessão expirada. Exporte uma cópia ou entre novamente para salvar na conta.</span>
           <div className="actions-row">
-            <button type="button" className="btn btn--outline btn--sm" onClick={handleSaveLocal}>
-              Salvar cópia local
+            <button
+              type="button"
+              className="btn btn--outline btn--sm"
+              onClick={() => setShowExport(true)}
+            >
+              Exportar
             </button>
             <a
               className="btn btn--sm"
@@ -857,8 +972,8 @@ export function PlannerWorkspaceApp({
             >
               Carregar versão da conta
             </button>
-            <button type="button" className="btn btn--sm" onClick={handleSaveLocal}>
-              Guardar meu rascunho local
+            <button type="button" className="btn btn--sm" onClick={() => setShowExport(true)}>
+              Exportar lista atual
             </button>
           </div>
         </div>

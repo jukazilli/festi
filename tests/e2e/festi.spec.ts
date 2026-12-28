@@ -18,8 +18,10 @@ test.describe('Festi — Fatia 1 pública (E2E, responsividade, a11y, SEO)', () 
     );
     await expect(page.getByRole('link', { name: 'Abrir planejador', exact: true })).toHaveAttribute(
       'href',
-      '/planejamento',
+      '/eventos?novo=1',
     );
+    await expect(page.locator('header').getByRole('link', { name: 'Entrar' })).toBeVisible();
+    await expect(page.locator('footer a[href="/meus-planejamentos"]')).toHaveCount(0);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'index, follow');
     await expect(page.locator('img.r8-photo-img')).toBeVisible();
   });
@@ -48,9 +50,71 @@ test.describe('Festi — Fatia 1 pública (E2E, responsividade, a11y, SEO)', () 
     await expect(page.getByText('160 un')).toBeVisible();
   });
 
-  test('cenário R06 completo (36 adultos + 12 crianças -> 336, 336, 240) + compras, revisão e export', async ({
+  test('cenário R06 completo (36 adultos + 12 crianças -> 336, 336, 240) + compras, revisão, export e login obrigatório', async ({
     page,
   }) => {
+    const authUser = {
+      id: '11111111-1111-4111-8111-111111111111',
+      email: 'ana@example.com',
+      displayName: 'Ana',
+      emailVerified: true,
+    };
+    const evId = '99999999-9999-4999-8999-999999999999';
+    let savedRemote = false;
+
+    await page.route('**/api/v1/auth/me', (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ authenticated: true, ssoConfigured: true, user: authUser }),
+      }),
+    );
+    await page.route('**/api/v1/events', (r) => {
+      if (r.request().method() === 'POST') {
+        const body = r.request().postDataJSON() as Record<string, unknown>;
+        return r.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            event: {
+              id: evId,
+              kind: 'party',
+              title: String(body.title ?? 'Festa E2E Teste'),
+              eventType: String(body.eventType ?? 'Aniversário'),
+              eventDate: null,
+              rsvpDeadline: null,
+              timezone: 'America/Sao_Paulo',
+              location: '',
+              estimatedAdults: Number(body.estimatedAdults ?? 20),
+              estimatedKids: Number(body.estimatedKids ?? 10),
+              accessControlEnabled: false,
+              status: 'active',
+              version: 1,
+              createdAt: '2026-12-27T12:00:00Z',
+              updatedAt: '2026-12-27T12:00:00Z',
+              hasPlan: false,
+              planVersion: null,
+            },
+            duplicate: false,
+          }),
+        });
+      }
+      return r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ events: [] }),
+      });
+    });
+    await page.route(`**/api/v1/events/${evId}/plan`, (r) => {
+      savedRemote = true;
+      const body = r.request().postDataJSON() as { plan: unknown; countSource: string };
+      return r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ plan: body.plan, planVersion: 1, countSource: body.countSource }),
+      });
+    });
+
     await page.goto('/calculadora-de-festa');
     await page.getByLabel('Adultos').fill('36');
     await page.getByLabel('Crianças').fill('12');
@@ -74,6 +138,7 @@ test.describe('Festi — Fatia 1 pública (E2E, responsividade, a11y, SEO)', () 
     await expect(briCard).toContainText('240 un');
 
     await page.getByRole('button', { name: 'Ver meu resultado' }).click();
+    await expect(page.getByRole('button', { name: 'Salvar neste dispositivo' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Gerar lista de compras e orçamento' }).click();
 
     await page.waitForURL('**/planejamento');
@@ -121,12 +186,11 @@ test.describe('Festi — Fatia 1 pública (E2E, responsividade, a11y, SEO)', () 
     expect(download.suggestedFilename()).toMatch(/\.csv$/);
     await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click();
 
-    // Salvar localmente e verificar em /meus-planejamentos
-    await page.getByRole('button', { name: 'Salvar neste dispositivo' }).click();
-    await page.goto('/meus-planejamentos');
-    await expect(page.getByText('Festa E2E Teste', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Duplicar' }).click();
-    await expect(page.getByText('Festa E2E Teste (cópia)', { exact: true })).toBeVisible();
+    // Salvar na conta (zero salvamento local)
+    await expect(page.getByRole('button', { name: 'Salvar neste dispositivo' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Salvar na conta' }).click();
+    await expect.poll(() => savedRemote).toBe(true);
+    await expect(page).toHaveURL(new RegExp(`eventId=${evId}`));
   });
 
   test('rotas SEO e privacidade estão configuradas corretamente', async ({ request }) => {
@@ -457,7 +521,8 @@ test.describe('Festi — Fatia 2 (Conta SSO, Multi-Eventos e Sincronização com
     nextSaveMode = 'conflict';
     await page.getByRole('button', { name: 'Salvar na conta' }).click();
     await expect(page.getByText(/Conflito de versão detectado/)).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Guardar meu rascunho local' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Exportar lista atual' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Guardar meu rascunho local' })).toHaveCount(0);
 
     nextSaveMode = 'unauth';
     await page.getByRole('button', { name: 'Salvar na conta' }).click();
@@ -935,7 +1000,7 @@ test.describe('Festi — Fatia 4 e Fatia 5 (Recepção QR, Presentes, Casamento 
     );
   });
 
-  test('fluxo /casamento (wizard 3 etapas -> dashboard -> checklist e fornecedor) + a11y + responsividade', async ({
+  test('fluxo /casamento (gate de login + wizard 3 etapas -> dashboard -> checklist e fornecedor) + a11y + responsividade', async ({
     page,
   }) => {
     await page.route('**/api/v1/auth/me', (r) =>
@@ -947,6 +1012,32 @@ test.describe('Festi — Fatia 4 e Fatia 5 (Recepção QR, Presentes, Casamento 
     );
 
     await page.goto('/casamento');
+    await expect(page.getByRole('link', { name: 'Entrar com conta Satortenet' })).toBeVisible();
+
+    await page.route('**/api/v1/auth/me', (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          authenticated: true,
+          ssoConfigured: true,
+          user: {
+            id: '11111111-1111-4111-8111-111111111111',
+            email: 'ana@example.com',
+            displayName: 'Ana',
+            emailVerified: true,
+          },
+        }),
+      }),
+    );
+    await page.route('**/api/v1/events', (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ events: [] }),
+      }),
+    );
+    await page.reload();
     await page.getByLabel('Nome do casal ou evento').fill('Ana e Gabriel');
     await page.getByLabel('Estimativa de convidados').fill('120');
     await page.getByLabel('Orçamento previsto (R$)').fill('35000');
@@ -1752,5 +1843,108 @@ test.describe('Festi — Fatia 4 e Fatia 5 (Recepção QR, Presentes, Casamento 
       page.getByRole('heading', { level: 1, name: 'Recursos extras (opcionais)' }),
     ).toBeVisible();
     await assertCleanTopWizard('Etapa 7 - Extras');
+  });
+
+  test('HeaderAuthSlot (Entrar -> Minha conta / Sair), gate /planejamento e FeedbackPopover (ADR R40)', async ({
+    page,
+  }) => {
+    let authenticated = false;
+    let ratingCount = 9;
+
+    await page.route('**/api/v1/auth/me', (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          authenticated
+            ? {
+                authenticated: true,
+                ssoConfigured: true,
+                user: {
+                  id: '11111111-1111-4111-8111-111111111111',
+                  email: 'ana@example.com',
+                  displayName: 'Ana',
+                  emailVerified: true,
+                },
+              }
+            : { authenticated: false, ssoConfigured: true, user: null },
+        ),
+      }),
+    );
+    await page.route('**/api/v1/auth/logout', (r) => {
+      authenticated = false;
+      return r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true }),
+      });
+    });
+    await page.route('**/api/v1/ratings**', (r) => {
+      if (r.request().method() === 'POST') {
+        ratingCount = 10;
+        return r.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            ok: true,
+            summary: { toolId: 'calculadora', count: 10, average: 4.6, minPublicCount: 10 },
+          }),
+        });
+      }
+      return r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          toolId: 'calculadora',
+          count: ratingCount,
+          average: ratingCount >= 10 ? 4.6 : null,
+          minPublicCount: 10,
+        }),
+      });
+    });
+
+    // Gate obrigatório em /planejamento sem login
+    await page.goto('/planejamento');
+    await expect(page.getByRole('link', { name: 'Entrar com conta Satortenet' })).toBeVisible();
+    await expect(page.locator('header').getByRole('link', { name: 'Entrar' })).toBeVisible();
+
+    // Header autenticado em calculadora + FeedbackPopover
+    authenticated = true;
+    await page.goto('/calculadora-de-festa');
+    await expect(page.locator('header').getByRole('link', { name: 'Minha conta' })).toHaveAttribute(
+      'href',
+      'https://account.satortenet.com/',
+    );
+    await expect(page.locator('header').getByRole('button', { name: 'Sair' })).toBeVisible();
+
+    // Abre popover de avaliação, confere média oculta com 9 votos, envia 10º voto
+    await page.getByRole('button', { name: 'Avaliar' }).click();
+    const popover = page.getByRole('dialog', { name: 'Esta ferramenta foi útil?' });
+    await expect(popover).toBeVisible();
+    await expect(popover.locator('.fb-popover__public')).toHaveCount(0);
+
+    await popover.getByRole('button', { name: '5: Muito útil' }).click();
+    await popover.getByLabel(/Comentário privado/).fill('Excelente para planejar o aniversário.');
+    await popover.getByRole('button', { name: 'Enviar avaliação' }).click();
+
+    await expect(popover.getByRole('status')).toContainText('Obrigado');
+    await expect(popover.locator('.fb-popover__public')).toContainText('4,6/5 (10 avaliações)');
+
+    // A11y & zero overflow no popover em mobile 360px
+    await page.setViewportSize({ width: 360, height: 800 });
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(overflow).toBeLessThanOrEqual(1);
+    const axeRes = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      axeRes.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'),
+    ).toEqual([]);
+
+    // Fecha via Escape
+    await page.keyboard.press('Escape');
+    await expect(popover).toBeHidden();
   });
 });

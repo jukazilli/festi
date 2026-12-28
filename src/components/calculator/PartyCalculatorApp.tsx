@@ -23,7 +23,7 @@ import {
   type PlanItem,
   type ServiceMode,
 } from '../../domain/planning';
-import { savePlanLocally, writeSessionHandoff } from '../../infrastructure/localDraftStore';
+import { writeSessionHandoff } from '../../infrastructure/localDraftStore';
 import { CollapsibleSection } from '../ui/CollapsibleSection';
 import { ExportModal } from '../ui/ExportModal';
 import { WizardShell } from '../ui/WizardShell';
@@ -370,16 +370,6 @@ export function PartyCalculatorApp({
     }
   }
 
-  function handleSaveLocal() {
-    const res = savePlanLocally(plan);
-    if (!res.ok) {
-      setError(res.message);
-      return;
-    }
-    setDirty(false);
-    showToast('Planejamento salvo neste dispositivo.');
-  }
-
   function handleOpenPlanner() {
     const cleanPlan: PartyPlan = {
       ...plan,
@@ -387,9 +377,7 @@ export function PartyCalculatorApp({
     };
     const stored = writeSessionHandoff(cleanPlan);
     if (!stored) {
-      setError(
-        'Não foi possível transferir o plano automaticamente. Use Salvar neste dispositivo.',
-      );
+      setError('Não foi possível transferir o plano automaticamente. Tente exportar a lista.');
       return;
     }
     window.location.href = '/planejamento';
@@ -402,7 +390,7 @@ export function PartyCalculatorApp({
     };
     const stored = writeSessionHandoff(cleanPlan);
     if (!stored) {
-      setError('Não foi possível transferir o cardápio. Use Salvar neste dispositivo.');
+      setError('Não foi possível transferir o cardápio automaticamente. Tente exportar a lista.');
       return;
     }
     window.location.href = '/eventos?importDraft=1';
@@ -960,9 +948,6 @@ export function PartyCalculatorApp({
               </button>
             </div>
             <div className="actions-row">
-              <button type="button" className="link-btn" onClick={handleSaveLocal}>
-                Salvar neste dispositivo
-              </button>
               <button type="button" className="link-btn" onClick={() => setShowExport(true)}>
                 Exportar lista
               </button>
@@ -1059,7 +1044,7 @@ export function PartyCalculatorApp({
             <h2 id="exit-modal-title" style={{ fontSize: '22px' }}>
               Sair sem salvar?
             </h2>
-            <p>Você tem alterações não salvas neste dispositivo.</p>
+            <p>Entre na sua conta Satortenet para salvar este cardápio em um evento.</p>
             <div className="modal-foot">
               <button
                 type="button"
@@ -1068,15 +1053,8 @@ export function PartyCalculatorApp({
               >
                 Continuar editando
               </button>
-              <button
-                type="button"
-                className="btn btn--mint"
-                onClick={() => {
-                  handleSaveLocal();
-                  window.location.href = '/';
-                }}
-              >
-                Salvar e sair
+              <button type="button" className="btn btn--mint" onClick={handleCreateEventFromCalc}>
+                Salvar na conta
               </button>
               <button
                 type="button"

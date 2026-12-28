@@ -937,10 +937,7 @@ export function EventsApp() {
         </div>
       )}
 
-      <div className="wizard-foot" style={{ marginTop: '28px' }}>
-        <a className="btn btn--outline btn--sm" href="/meus-planejamentos">
-          Rascunhos locais
-        </a>
+      <div className="wizard-foot" style={{ marginTop: '28px', justifyContent: 'flex-end' }}>
         <button type="button" className="btn btn--outline btn--sm" onClick={handleLogout}>
           Sair da conta
         </button>

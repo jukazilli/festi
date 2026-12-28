@@ -5,11 +5,10 @@ import { PlannerWorkspaceApp } from '../components/workspace/PlannerWorkspaceApp
 
 <BaseLayout
   title="Planejamento, Compras e Orçamento — Festi"
-  description="Gerencie estoque prévio, embalagens, encomendas, pagamentos e revisões do seu planejamento de festa localmente."
+  description="Gerencie estoque prévio, embalagens, encomendas, pagamentos e revisões do seu planejamento de festa na sua conta Satortenet."
   noindex={true}
   activeNav="planner"
-  showNotice={true}
-  noticeText="Planejamento privado no seu dispositivo · nada é enviado a servidores nesta etapa."
+  showNotice={false}
 >
   <PlannerWorkspaceApp client:load initialTab="summary" />
 </BaseLayout>

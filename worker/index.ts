@@ -15,6 +15,7 @@ import {
   handlePublicInviteRequest,
 } from './invites';
 import { handleHostTasksRequest } from './tasks';
+import { handleGetRatings, handlePostRating } from './ratings';
 import { handleWeddingRequest } from './wedding';
 
 export interface AssetsBinding {
@@ -99,13 +100,20 @@ export default {
       return jsonResponse({
         ok: true,
         product: env.PRODUCT_ID ?? 'festi',
-        slice: '6-complete-scope-release-prep',
+        version: '1.0.0',
         env: env.ENV_NAME ?? 'local',
         db: health.db,
         festiAppRole: health.festiAppRole,
         ssoBound: Boolean(env.ACCOUNT_SERVICE),
-        persistence: health.db === 'connected' ? 'neon-rls' : 'local-opt-in',
+        persistence: health.db === 'connected' ? 'neon-rls' : 'unavailable',
       });
+    }
+
+    if (pathname === '/api/v1/ratings' && method === 'GET') {
+      return handleGetRatings(url, env, jsonResponse);
+    }
+    if (pathname === '/api/v1/ratings' && method === 'POST') {
+      return handlePostRating(request, url, env, jsonResponse);
     }
 
     if (pathname === '/api/v1/auth/sso/login' && method === 'GET') {
@@ -170,6 +178,16 @@ export default {
 
     if (pathname.startsWith('/api/')) {
       return jsonResponse({ error: 'Rota de API não encontrada.' }, 404);
+    }
+
+    if (pathname === '/meus-planejamentos' || pathname === '/meus-planejamentos/') {
+      return new Response(null, {
+        status: 302,
+        headers: {
+          ...PRIVATE_NOINDEX_HEADERS,
+          Location: '/eventos',
+        },
+      });
     }
 
     const assetResponse = await env.ASSETS.fetch(request);

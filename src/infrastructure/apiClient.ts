@@ -85,7 +85,7 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<ApiResul
     return {
       ok: false,
       kind: 'unavailable',
-      message: 'Não foi possível conectar ao servidor agora. Seus dados locais foram preservados.',
+      message: 'Não foi possível conectar ao servidor agora. Tente novamente em instantes.',
     };
   }
 
@@ -94,7 +94,7 @@ async function apiRequest<T>(path: string, init?: RequestInit): Promise<ApiResul
     return {
       ok: false,
       kind: 'unavailable',
-      message: 'Serviço de conta e eventos não está ativo neste ambiente de prévia estática.',
+      message: 'O serviço não respondeu corretamente. Tente novamente em instantes.',
     };
   }
 
@@ -603,4 +603,28 @@ export function deleteEventTask(eventId: string, taskId: string): Promise<ApiRes
     `/api/v1/events/${encodeURIComponent(eventId)}/tasks/${encodeURIComponent(taskId)}`,
     { method: 'DELETE' },
   );
+}
+
+// Avaliações de utilidade (ADR R40 Satortenet)
+export interface RatingSummary {
+  readonly toolId: string;
+  readonly count: number;
+  readonly average: number | null;
+  readonly minPublicCount: number;
+}
+
+export function fetchToolRatingSummary(toolId: string): Promise<ApiResult<RatingSummary>> {
+  return apiRequest<RatingSummary>(`/api/v1/ratings?tool=${encodeURIComponent(toolId)}`);
+}
+
+export function submitToolRating(input: {
+  readonly toolId: string;
+  readonly value: number;
+  readonly resultEventId: string;
+  readonly comment?: string;
+}): Promise<ApiResult<{ ok: true; summary: RatingSummary }>> {
+  return apiRequest<{ ok: true; summary: RatingSummary }>('/api/v1/ratings', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
 }

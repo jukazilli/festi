@@ -12,12 +12,10 @@ import {
   createRemoteEvent,
   fetchAuthMe,
   getHostWedding,
+  listRemoteEvents,
   saveHostWedding,
 } from '../../infrastructure/apiClient';
-import {
-  loadLocalWeddingDraft,
-  saveLocalWeddingDraft,
-} from '../../infrastructure/weddingDraftStore';
+import { AccountGateView } from '../auth/AccountGateView';
 import { WizardShell } from '../ui/WizardShell';
 
 export function WeddingPlannerApp() {
@@ -45,39 +43,55 @@ export function WeddingPlannerApp() {
     const params = new URLSearchParams(window.location.search);
     const eventId = params.get('eventId');
 
-    Promise.all([fetchAuthMe(), eventId ? getHostWedding(eventId) : Promise.resolve(null)]).then(
-      ([authRes, wedRes]) => {
-        if (authRes.ok && authRes.value.authenticated) {
-          setAuthenticated(true);
+    let active = true;
+    fetchAuthMe().then(async (authRes) => {
+      if (!active) return;
+      if (!authRes.ok || !authRes.value.authenticated) {
+        setAuthenticated(false);
+        setHydrated(true);
+        return;
+      }
+      setAuthenticated(true);
+
+      let targetEventId = eventId;
+      if (!targetEventId) {
+        const eventsRes = await listRemoteEvents();
+        if (!active) return;
+        if (eventsRes.ok) {
+          const existingWedding = eventsRes.value.events.find((ev) => ev.kind === 'wedding');
+          if (existingWedding) {
+            targetEventId = existingWedding.id;
+          }
         }
-        if (eventId && wedRes && wedRes.ok) {
+      }
+
+      if (targetEventId) {
+        const wedRes = await getHostWedding(targetEventId);
+        if (!active) return;
+        if (wedRes.ok) {
           if (wedRes.value.wedding) {
-            setData({ ...wedRes.value.wedding, eventId });
+            setData({ ...wedRes.value.wedding, eventId: targetEventId });
             setBudgetInput(centsToInput(wedRes.value.wedding.budgetCents));
             setMode('dashboard');
           } else {
             setData({
               ...createEmptyWeddingPlan(),
-              eventId,
+              eventId: targetEventId,
               title: wedRes.value.eventDefaults.title,
               eventDate: wedRes.value.eventDefaults.eventDate,
             });
           }
-          setHydrated(true);
-          return;
         }
-        const draft = loadLocalWeddingDraft();
-        setData(draft);
-        setBudgetInput(centsToInput(draft.budgetCents));
-        if (draft.title) setMode('dashboard');
-        setHydrated(true);
-      },
-    );
+      }
+      setHydrated(true);
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  function persistLocal(next: WeddingPlanData) {
+  function updateData(next: WeddingPlanData) {
     setData(next);
-    if (!next.eventId) saveLocalWeddingDraft(next);
   }
 
   async function handleSaveCloud() {
@@ -136,7 +150,7 @@ export function WeddingPlannerApp() {
         setError(parsedBudget.message);
         return;
       }
-      persistLocal({ ...data, budgetCents: parsedBudget.value });
+      updateData({ ...data, budgetCents: parsedBudget.value });
       setStep(1);
       return;
     }
@@ -144,7 +158,7 @@ export function WeddingPlannerApp() {
       setStep(2);
       return;
     }
-    persistLocal(data);
+    updateData(data);
     setMode('dashboard');
   }
 
@@ -153,7 +167,7 @@ export function WeddingPlannerApp() {
       ...data,
       tasks: data.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)),
     };
-    persistLocal(next);
+    updateData(next);
   }
 
   function handleAddTask(e: React.SyntheticEvent<HTMLFormElement>) {
@@ -164,7 +178,7 @@ export function WeddingPlannerApp() {
       ...data,
       tasks: [...data.tasks, { id: createId(), group: newTaskGroup, label, done: false }],
     };
-    persistLocal(next);
+    updateData(next);
     setNewTaskLabel('');
   }
 
@@ -179,13 +193,13 @@ export function WeddingPlannerApp() {
         { id: createId(), name, service: newVendorService.trim(), notes: '' },
       ],
     };
-    persistLocal(next);
+    updateData(next);
     setNewVendorName('');
     setNewVendorService('');
   }
 
   function handleRemoveVendor(id: string) {
-    persistLocal({ ...data, vendors: data.vendors.filter((v) => v.id !== id) });
+    updateData({ ...data, vendors: data.vendors.filter((v) => v.id !== id) });
   }
 
   if (!hydrated) {
@@ -194,6 +208,10 @@ export function WeddingPlannerApp() {
         <div className="card">Carregando planejador de casamentos...</div>
       </section>
     );
+  }
+
+  if (!authenticated) {
+    return <AccountGateView standalone={false} returnTo="/casamento" />;
   }
 
   if (mode === 'wizard') {

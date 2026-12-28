@@ -97,10 +97,6 @@ export function QrPassCard({ pass, actions }: QrPassCardProps) {
       </button>
 
       {actions}
-
-      <small style={{ textAlign: 'center', fontSize: '11.5px' }}>
-        Apple Wallet e Google Wallet: integração futura (ver avaliação técnica).
-      </small>
     </article>
   );
 }

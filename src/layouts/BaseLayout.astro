@@ -1,6 +1,8 @@
 ---
 import '../styles/tokens.css';
 import '../styles/global.css';
+import { HeaderAuthSlot } from '../components/auth/HeaderAuthSlot';
+import { FeedbackPopover, type FestiRatingToolId } from '../components/ui/FeedbackPopover';
 
 interface Props {
   title: string;
@@ -10,6 +12,8 @@ interface Props {
   activeNav?: 'home' | 'calc' | 'planner' | 'saved' | 'events' | 'wedding' | 'blog';
   showNotice?: boolean;
   noticeText?: string;
+  feedbackToolId?: FestiRatingToolId;
+  hideFeedback?: boolean;
 }
 
 const {
@@ -19,8 +23,22 @@ const {
   canonicalPath,
   activeNav,
   showNotice = false,
-  noticeText = 'Ferramenta pública sem cadastro · dados salvos apenas neste dispositivo quando você escolhe salvar.',
+  noticeText = 'Ferramenta gratuita do ecossistema Satortenet.',
+  feedbackToolId,
+  hideFeedback = false,
 } = Astro.props;
+
+const resolvedFeedbackTool: FestiRatingToolId =
+  feedbackToolId ??
+  (activeNav === 'calc'
+    ? 'calculadora'
+    : activeNav === 'planner'
+      ? 'planejador'
+      : activeNav === 'events'
+        ? 'eventos'
+        : activeNav === 'wedding'
+          ? 'casamento'
+          : 'geral');
 
 const canonicalUrl = new URL(
   canonicalPath ?? Astro.url.pathname,
@@ -96,6 +114,7 @@ const canonicalUrl = new URL(
           <a class="nav-link" href="/blog" aria-current={activeNav === 'blog' ? 'page' : undefined}>
             Blog
           </a>
+          <HeaderAuthSlot client:load activeNav={activeNav} />
           <a class="btn btn--sm" href="/eventos?novo=1" style="margin-left: 6px;">
             Planejar festa
           </a>
@@ -129,10 +148,8 @@ const canonicalUrl = new URL(
             <a href="/casamento" aria-current={activeNav === 'wedding' ? 'page' : undefined}
               >Planejador de casamentos</a
             >
-            <a href="/meus-planejamentos" aria-current={activeNav === 'saved' ? 'page' : undefined}
-              >Meus planos locais</a
-            >
             <a href="/blog" aria-current={activeNav === 'blog' ? 'page' : undefined}>Blog</a>
+            <HeaderAuthSlot client:load activeNav={activeNav} variant="mobile" />
           </div>
         </details>
       </div>
@@ -154,11 +171,14 @@ const canonicalUrl = new URL(
         </div>
         <div class="site-footer__links">
           <a href="/calculadora-de-festa">Calculadora</a>
-          <a href="/planejamento">Planejador</a>
-          <a href="/meus-planejamentos">Meus planos</a>
+          <a href="/eventos?novo=1">Planejador</a>
+          <a href="/eventos">Meus eventos</a>
+          <a href="/casamento">Casamento</a>
           <a href="/blog">Guia de planejamento</a>
         </div>
       </div>
     </footer>
+
+    {!hideFeedback && <FeedbackPopover client:idle toolId={resolvedFeedbackTool} />}
   </body>
 </html>

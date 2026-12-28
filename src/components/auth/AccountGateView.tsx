@@ -122,8 +122,7 @@ export function AccountGateView({
             <strong>Autenticação central não vinculada neste ambiente</strong>
             <p className="small">
               O login real ocorre via <code>account.satortenet.com</code> (Service Binding{' '}
-              <code>ACCOUNT_SERVICE</code>). Você pode usar normalmente a calculadora e salvar
-              rascunhos neste dispositivo.
+              <code>ACCOUNT_SERVICE</code>). Você pode continuar usando a calculadora pública.
             </p>
           </div>
         ) : (
