@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Plus, Check, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Plus, Check, Trash2, X } from 'lucide-react';
 import {
   CATALOG_CATEGORIES,
   DOMAIN_LIMITS,
@@ -24,6 +24,7 @@ import {
   type ServiceMode,
 } from '../../domain/planning';
 import { savePlanLocally, writeSessionHandoff } from '../../infrastructure/localDraftStore';
+import { CollapsibleSection } from '../ui/CollapsibleSection';
 import { ExportModal } from '../ui/ExportModal';
 import { WizardShell } from '../ui/WizardShell';
 
@@ -46,20 +47,38 @@ const STEP_TITLES = [
 ] as const;
 
 type WizardStep = 0 | 1 | 2 | 3;
+export type CalculatorEmbeddedView = 'catalog' | 'custom' | 'quantities';
 
 interface PartyCalculatorAppProps {
   readonly embedded?: boolean;
+  readonly embeddedView?: CalculatorEmbeddedView;
   readonly initialPlan?: PartyPlan;
+  readonly controlledPlan?: PartyPlan;
   readonly onPlanChange?: (plan: PartyPlan) => void;
 }
 
 export function PartyCalculatorApp({
   embedded = false,
+  embeddedView = 'catalog',
   initialPlan,
+  controlledPlan,
   onPlanChange,
 }: PartyCalculatorAppProps = {}) {
-  const [plan, setPlan] = useState<PartyPlan>(
+  const [internalPlan, setInternalPlan] = useState<PartyPlan>(
     () => initialPlan ?? createEmptyPlan({ adults: 10, kids: 0, serviceMode: 'no_main_meal' }),
+  );
+  const plan = controlledPlan ?? internalPlan;
+  const setPlan = useCallback(
+    (updater: PartyPlan | ((prev: PartyPlan) => PartyPlan)) => {
+      const next = typeof updater === 'function' ? updater(plan) : updater;
+      if (controlledPlan) {
+        onPlanChange?.(next);
+      } else {
+        setInternalPlan(next);
+        onPlanChange?.(next);
+      }
+    },
+    [controlledPlan, onPlanChange, plan],
   );
   const [step, setStep] = useState<WizardStep>(embedded ? 1 : 0);
   const [adultsInput, setAdultsInput] = useState(String(initialPlan?.adults ?? 10));
@@ -84,23 +103,18 @@ export function PartyCalculatorApp({
   >({});
 
   const activeItems = useMemo(() => plan.items.filter((i) => !i.archived), [plan.items]);
+  const customItems = useMemo(() => activeItems.filter((i) => i.manualItem), [activeItems]);
   const filteredCatalog = useMemo(
     () => searchCatalog(searchQuery, activeCategory),
     [searchQuery, activeCategory],
   );
-
-  useEffect(() => {
-    if (embedded && onPlanChange) {
-      onPlanChange(plan);
-    }
-  }, [embedded, onPlanChange, plan]);
 
   function showToast(msg: string) {
     setToast(msg);
     window.setTimeout(() => setToast((cur) => (cur === msg ? '' : cur)), 3200);
   }
 
-  function syncDraftInputs(nextPlan: PartyPlan) {
+  const syncDraftInputs = useCallback((nextPlan: PartyPlan) => {
     const nextDrafts: Record<
       string,
       { adult: string; kid: string; manual: string; margin: string }
@@ -115,7 +129,13 @@ export function PartyCalculatorApp({
       };
     }
     setItemDrafts(nextDrafts);
-  }
+  }, []);
+
+  useEffect(() => {
+    if (embedded && embeddedView === 'quantities') {
+      syncDraftInputs(plan);
+    }
+  }, [embedded, embeddedView, plan.items.length, syncDraftInputs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function validateAndApplyStep0(): boolean {
     const parsedAdults = Number(adultsInput.trim());
@@ -156,38 +176,41 @@ export function PartyCalculatorApp({
   function toggleCatalogItem(name: string, category: string, unit: BaseUnit) {
     setError('');
     setDirty(true);
-    setPlan((prev) => {
-      const existing = prev.items.find((i) => i.name === name && !i.manualItem);
-      if (existing) {
-        if (!existing.archived) {
-          return {
-            ...prev,
-            items: prev.items.map((i) => (i.id === existing.id ? { ...i, archived: true } : i)),
-          };
-        }
-        return {
-          ...prev,
-          items: prev.items.map((i) => (i.id === existing.id ? { ...i, archived: false } : i)),
-        };
-      }
-      const nextCount = prev.items.filter((i) => !i.archived).length;
+    const existing = plan.items.find((i) => i.name === name && !i.manualItem);
+    let rawNext: PartyPlan;
+    if (existing) {
+      rawNext = {
+        ...plan,
+        items: plan.items.map((i) =>
+          i.id === existing.id ? { ...i, archived: !existing.archived } : i,
+        ),
+      };
+    } else {
+      const nextCount = plan.items.filter((i) => !i.archived).length;
       if (nextCount >= DOMAIN_LIMITS.MAX_ITEMS) {
         setError(`Limite máximo de ${DOMAIN_LIMITS.MAX_ITEMS} itens ativos por plano atingido.`);
-        return prev;
+        return;
       }
-      return {
-        ...prev,
-        items: [...prev.items, createPlanItem({ name, category, unit, manualItem: false })],
+      rawNext = {
+        ...plan,
+        items: [...plan.items, createPlanItem({ name, category, unit, manualItem: false })],
       };
-    });
+    }
+    // Replicação/redistribuição automática das quantidades sugeridas a cada item alterado
+    const suggested = applyContextualSuggestions(rawNext, false);
+    setPlan(suggested);
+    syncDraftInputs(suggested);
   }
 
   function removeSelectedItem(itemId: string) {
     setDirty(true);
-    setPlan((prev) => ({
-      ...prev,
-      items: prev.items.map((i) => (i.id === itemId ? { ...i, archived: true } : i)),
-    }));
+    const rawNext: PartyPlan = {
+      ...plan,
+      items: plan.items.map((i) => (i.id === itemId ? { ...i, archived: true } : i)),
+    };
+    const suggested = applyContextualSuggestions(rawNext, false);
+    setPlan(suggested);
+    syncDraftInputs(suggested);
   }
 
   function handleAddCustomItem() {
@@ -210,11 +233,14 @@ export function PartyCalculatorApp({
       unit: customUnit,
       manualItem: true,
     });
-    setPlan((prev) => ({ ...prev, items: [...prev.items, created] }));
+    const nextPlan: PartyPlan = { ...plan, items: [...plan.items, created] };
+    setPlan(nextPlan);
+    syncDraftInputs(nextPlan);
     setCustomName('');
     setCustomError('');
     setShowCustomModal(false);
     setDirty(true);
+    if (embedded) showToast('Item personalizado adicionado.');
   }
 
   function updateItemField(
@@ -344,14 +370,6 @@ export function PartyCalculatorApp({
     }
   }
 
-  function handleReapplySuggestions() {
-    const updated = applyContextualSuggestions(plan, true);
-    setPlan(updated);
-    syncDraftInputs(updated);
-    setError('');
-    showToast('Sugestões contextuais reaplicadas.');
-  }
-
   function handleSaveLocal() {
     const res = savePlanLocally(plan);
     if (!res.ok) {
@@ -398,19 +416,9 @@ export function PartyCalculatorApp({
     window.location.href = '/';
   }
 
-  function handleSwitchEmbeddedTab(nextStep: 1 | 2) {
-    if (nextStep === 2) {
-      if (activeItems.length === 0) {
-        setError('Selecione ao menos um item do catálogo ou adicione um item personalizado.');
-        return;
-      }
-      const withSuggestions = applyContextualSuggestions(plan, false);
-      setPlan(withSuggestions);
-      syncDraftInputs(withSuggestions);
-    }
-    setError('');
-    setStep(nextStep);
-  }
+  const showCatalogView = embedded ? embeddedView === 'catalog' : step === 1;
+  const showCustomView = embedded && embeddedView === 'custom';
+  const showQuantitiesView = embedded ? embeddedView === 'quantities' : step === 2;
 
   const stepBody = (
     <div className="stack">
@@ -420,43 +428,29 @@ export function PartyCalculatorApp({
           <p>
             {step === 0 && 'Comece com a estimativa de pessoas. Você não precisa criar conta.'}
             {step === 1 &&
-              'Pesquise e selecione os itens. As porções de uma mesma categoria são divididas entre eles.'}
+              'Pesquise e selecione os itens. As quantidades sugeridas são calculadas automaticamente.'}
             {step === 2 &&
-              'Confira as sugestões por pessoa e ajuste conforme seu fornecedor e perfil da festa.'}
+              'Confira as sugestões distribuídas por categoria e ajuste conforme seu fornecedor.'}
             {step === 3 &&
               `${(plan.adults + plan.kids).toLocaleString('pt-BR')} convidados (${plan.adults} adultos · ${plan.kids} crianças) · estimativas editáveis.`}
           </p>
         </header>
       ) : (
-        <div className="stack" style={{ gap: '14px' }}>
-          <div className="r10-wizard-heading" style={{ marginBottom: 0 }}>
-            <h1>Monte seu cardápio</h1>
-            <p>
-              Escolha os itens para {plan.adults} adulto(s) e {plan.kids} criança(s). Ao continuar,
-              salvamos no evento.
-            </p>
-          </div>
-          <div className="r9-view-tabs" role="tablist" aria-label="Visualização do cardápio">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={step === 1}
-              className={`r9-view-tab ${step === 1 ? 'r9-view-tab--active' : ''}`}
-              onClick={() => handleSwitchEmbeddedTab(1)}
-            >
-              Escolher itens
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={step === 2}
-              className={`r9-view-tab ${step === 2 ? 'r9-view-tab--active' : ''}`}
-              onClick={() => handleSwitchEmbeddedTab(2)}
-            >
-              Ajustar quantidades ({activeItems.length})
-            </button>
-          </div>
-        </div>
+        <header className="r10-wizard-heading" style={{ marginBottom: '4px' }}>
+          <h1>
+            {embeddedView === 'catalog' && 'Escolha os itens do cardápio'}
+            {embeddedView === 'custom' && 'Itens personalizados'}
+            {embeddedView === 'quantities' && 'Ajustar quantidades'}
+          </h1>
+          <p>
+            {embeddedView === 'catalog' &&
+              `Pesquise no catálogo para ${plan.adults} adulto(s) e ${plan.kids} criança(s). As sugestões são distribuídas automaticamente.`}
+            {embeddedView === 'custom' &&
+              'Adicione algo fora do catálogo (lembrancinhas, bolo temático, doces especiais). Se não precisar, basta continuar.'}
+            {embeddedView === 'quantities' &&
+              'As sugestões já foram aplicadas automaticamente. Ajuste qualquer valor que preferir.'}
+          </p>
+        </header>
       )}
 
       {error && (
@@ -465,7 +459,7 @@ export function PartyCalculatorApp({
         </div>
       )}
 
-      {step === 0 && (
+      {!embedded && step === 0 && (
         <div className="stack">
           <div className="form-grid">
             <div className="field">
@@ -586,7 +580,7 @@ export function PartyCalculatorApp({
         </div>
       )}
 
-      {step === 1 && (
+      {showCatalogView && (
         <div className="stack">
           {!embedded && (
             <div className="alert alert--info row-between">
@@ -669,16 +663,18 @@ export function PartyCalculatorApp({
           <div className="stack" style={{ gap: '10px' }}>
             <div className="row-between">
               <h3>Meu cardápio ({activeItems.length})</h3>
-              <button
-                type="button"
-                className="btn btn--outline btn--sm"
-                onClick={() => {
-                  setCustomError('');
-                  setShowCustomModal(true);
-                }}
-              >
-                Adicionar item personalizado
-              </button>
+              {!embedded && (
+                <button
+                  type="button"
+                  className="btn btn--outline btn--sm"
+                  onClick={() => {
+                    setCustomError('');
+                    setShowCustomModal(true);
+                  }}
+                >
+                  Adicionar item personalizado
+                </button>
+              )}
             </div>
             {activeItems.length === 0 ? (
               <p className="small">Selecione pelo menos um item acima para continuar.</p>
@@ -702,36 +698,114 @@ export function PartyCalculatorApp({
         </div>
       )}
 
-      {step === 2 && (
+      {showCustomView && (
         <div className="stack">
-          <div className="alert alert--info stack" style={{ gap: '8px' }}>
-            <strong>Sugestões editáveis por categoria</strong>
-            <p className="small">
-              São estimativas iniciais, não regras universais nem orientação nutricional. Itens sem
-              respaldo (descartáveis, decoração, gelo e bebidas alcoólicas) ficam em branco para
-              preenchimento manual.
-            </p>
-            <p className="small">
-              Fontes:{' '}
-              {SUGGESTION_SOURCES.map((src, idx) => (
-                <span key={src.id}>
-                  {idx > 0 ? ' · ' : ''}
-                  <a href={src.url} target="_blank" rel="noopener noreferrer">
-                    {src.label}
-                  </a>
-                </span>
-              ))}
-            </p>
+          <div className="card stack" style={{ boxShadow: 'none' }}>
+            {customError && (
+              <div className="alert alert--error" role="alert">
+                {customError}
+              </div>
+            )}
+            <div className="field">
+              <label htmlFor="custom-inline-name">Nome do item</label>
+              <input
+                id="custom-inline-name"
+                type="text"
+                maxLength={DOMAIN_LIMITS.MAX_ITEM_NAME_LENGTH}
+                placeholder="Ex.: Lembrancinha personalizada"
+                value={customName}
+                onChange={(e) => setCustomName(e.target.value)}
+              />
+            </div>
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="custom-inline-cat">Categoria</label>
+                <input
+                  id="custom-inline-cat"
+                  type="text"
+                  maxLength={DOMAIN_LIMITS.MAX_CATEGORY_LENGTH}
+                  value={customCategory}
+                  onChange={(e) => setCustomCategory(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="custom-inline-unit">Unidade base</label>
+                <select
+                  id="custom-inline-unit"
+                  value={customUnit}
+                  onChange={(e) => setCustomUnit(e.target.value as BaseUnit)}
+                >
+                  <option value="un">Unidade (un)</option>
+                  <option value="g">Gramas / kg (base g)</option>
+                  <option value="mL">Mililitros / L (base mL)</option>
+                </select>
+              </div>
+            </div>
             <div>
-              <button
-                type="button"
-                className="btn btn--outline btn--sm"
-                onClick={handleReapplySuggestions}
-              >
-                Reaplicar sugestões
+              <button type="button" className="btn btn--sm" onClick={handleAddCustomItem}>
+                <Plus size={15} aria-hidden="true" />
+                Adicionar item
               </button>
             </div>
           </div>
+
+          <div className="card stack" style={{ boxShadow: 'none' }}>
+            <h3>Adicionados nesta etapa ({customItems.length})</h3>
+            {customItems.length === 0 ? (
+              <p className="small">
+                Nenhum item personalizado adicionado. Você pode continuar sem adicionar nenhum.
+              </p>
+            ) : (
+              <div>
+                {customItems.map((item) => (
+                  <div key={item.id} className="list-row">
+                    <div>
+                      <strong>{item.name}</strong>
+                      <small style={{ display: 'block' }}>
+                        {item.category} · unidade base: {item.unit}
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn--outline btn--sm btn--icon"
+                      aria-label={`Remover ${item.name}`}
+                      onClick={() => removeSelectedItem(item.id)}
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {showQuantitiesView && (
+        <div className="stack">
+          <div className="r10-info-strip">
+            Estimativas iniciais editáveis aplicadas automaticamente. Itens manuais, descartáveis e
+            alcoólicos ficam em branco. Fontes:{' '}
+            {SUGGESTION_SOURCES.map((src, idx) => (
+              <span key={src.id}>
+                {idx > 0 ? ' · ' : ''}
+                <a href={src.url} target="_blank" rel="noopener noreferrer">
+                  {src.label}
+                </a>
+              </span>
+            ))}
+            .
+          </div>
+
+          {activeItems.length === 0 && (
+            <div className="card" style={{ boxShadow: 'none' }}>
+              <p className="small">
+                Nenhum item selecionado ainda. Volte para <strong>Cardápio</strong> ou{' '}
+                <strong>Personalizados</strong> para adicionar itens, ou continue para configurar o
+                restante do evento.
+              </p>
+            </div>
+          )}
 
           {activeItems.map((item) => {
             const draft = itemDrafts[item.id] ?? {
@@ -812,8 +886,7 @@ export function PartyCalculatorApp({
                   </div>
                 )}
 
-                <details className="disclosure">
-                  <summary>Ajustes de cálculo</summary>
+                <CollapsibleSection label="Ajustes de cálculo" variant="inline">
                   <div className="form-grid">
                     <div className="field">
                       <label htmlFor={`mode-${item.id}`}>Modo de cálculo</label>
@@ -842,14 +915,14 @@ export function PartyCalculatorApp({
                       </div>
                     )}
                   </div>
-                </details>
+                </CollapsibleSection>
               </article>
             );
           })}
         </div>
       )}
 
-      {step === 3 && (
+      {!embedded && step === 3 && (
         <div className="stack">
           <div className="card" style={{ padding: '10px 18px', boxShadow: 'none' }}>
             {activeItems.map((item) => {
@@ -1052,21 +1125,20 @@ export function PartyCalculatorApp({
             setStep(idx as WizardStep);
           }
         }}
-        topRightAction={
-          <button type="button" className="link-btn" onClick={handleExitClick}>
-            Sair
-          </button>
-        }
-        footerLeft={
+        backAction={
           step > 0 ? (
-            <button type="button" className="btn btn--outline" onClick={handleBack}>
+            <button type="button" className="btn btn--outline btn--sm" onClick={handleBack}>
               Voltar
             </button>
-          ) : null
+          ) : (
+            <button type="button" className="btn btn--outline btn--sm" onClick={handleExitClick}>
+              Sair
+            </button>
+          )
         }
-        footerRight={
+        primaryAction={
           step < 3 ? (
-            <button type="button" className="btn" onClick={handleNext}>
+            <button type="button" className="btn btn--sm" onClick={handleNext}>
               {step === 2 ? 'Ver meu resultado' : 'Continuar'}
             </button>
           ) : null

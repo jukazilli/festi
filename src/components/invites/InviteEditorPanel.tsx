@@ -15,6 +15,7 @@ import {
 } from '../../infrastructure/apiClient';
 import { InvitePreviewCard } from './InvitePreviewCard';
 import { ThemeIcon } from './ThemeIcon';
+import { CollapsibleSection } from '../ui/CollapsibleSection';
 
 interface InviteEditorPanelProps {
   readonly event: FestiEvent;
@@ -589,44 +590,41 @@ export function InviteEditorPanel({
                   </button>
                 )}
 
-                <details className="r10-disclosure">
-                  <summary>Configurações do link</summary>
-                  <div className="r10-disclosure__body">
+                <CollapsibleSection label="Configurações do link" variant="card">
+                  <div className="row-between">
+                    <div>
+                      <strong>Receber confirmações</strong>
+                      <small style={{ display: 'block' }}>
+                        {rsvpClosed
+                          ? 'Encerrado manualmente pelo organizador.'
+                          : expired
+                            ? 'Prazo vencido — estenda ou limpe a data na etapa 1 para reabrir.'
+                            : 'Aberto para novas confirmações.'}
+                      </small>
+                    </div>
+                    <button
+                      type="button"
+                      className="btn btn--outline btn--sm"
+                      disabled={saving}
+                      onClick={() => persistInvite({ rsvpClosed: !rsvpClosed })}
+                    >
+                      {rsvpClosed ? 'Reabrir' : 'Encerrar'}
+                    </button>
+                  </div>
+                  {invite && (
                     <div className="row-between">
-                      <div>
-                        <strong>Receber confirmações</strong>
-                        <small style={{ display: 'block' }}>
-                          {rsvpClosed
-                            ? 'Encerrado manualmente pelo organizador.'
-                            : expired
-                              ? 'Prazo vencido — estenda ou limpe a data na etapa 1 para reabrir.'
-                              : 'Aberto para novas confirmações.'}
-                        </small>
-                      </div>
+                      <small>Substituir o endereço público e desativar o link atual.</small>
                       <button
                         type="button"
                         className="btn btn--outline btn--sm"
-                        disabled={saving}
-                        onClick={() => persistInvite({ rsvpClosed: !rsvpClosed })}
+                        onClick={() => setShowRotateConfirm(true)}
                       >
-                        {rsvpClosed ? 'Reabrir' : 'Encerrar'}
+                        <RefreshCw size={14} aria-hidden="true" />
+                        Regenerar link
                       </button>
                     </div>
-                    {invite && (
-                      <div className="row-between">
-                        <small>Substituir o endereço público e desativar o link atual.</small>
-                        <button
-                          type="button"
-                          className="btn btn--outline btn--sm"
-                          onClick={() => setShowRotateConfirm(true)}
-                        >
-                          <RefreshCw size={14} aria-hidden="true" />
-                          Regenerar link
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                </details>
+                  )}
+                </CollapsibleSection>
 
                 {onOpenGuests && (
                   <div>

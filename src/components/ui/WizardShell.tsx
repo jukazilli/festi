@@ -7,10 +7,9 @@ interface WizardShellProps {
   readonly currentStep: number;
   readonly canJumpToStep?: (idx: number) => boolean;
   readonly onStepClick?: (idx: number) => void;
-  readonly topRightAction?: React.ReactNode;
+  readonly backAction?: React.ReactNode;
+  readonly primaryAction?: React.ReactNode;
   readonly narrow?: boolean;
-  readonly footerLeft?: React.ReactNode;
-  readonly footerRight?: React.ReactNode;
   readonly children: React.ReactNode;
 }
 
@@ -20,13 +19,11 @@ export function WizardShell({
   currentStep,
   canJumpToStep,
   onStepClick,
-  topRightAction,
+  backAction,
+  primaryAction,
   narrow = false,
-  footerLeft,
-  footerRight,
   children,
 }: WizardShellProps) {
-  const showFooter = Boolean(footerLeft || footerRight);
   const prevStepRef = useRef(currentStep);
 
   useEffect(() => {
@@ -65,28 +62,19 @@ export function WizardShell({
               );
             })}
           </ol>
-          {topRightAction ? <div>{topRightAction}</div> : null}
+
+          {(backAction || primaryAction) && (
+            <div className="r10-top-nav-actions">
+              {backAction}
+              {primaryAction}
+            </div>
+          )}
         </div>
       </div>
 
       <div className={narrow ? 'r10-wizard-body r10-wizard-body--narrow' : 'r10-wizard-body'}>
         {children}
       </div>
-
-      {showFooter && (
-        <div className="r10-wizard-footer">
-          <div
-            className={
-              narrow
-                ? 'r10-wizard-footer-inner r10-wizard-footer-inner--narrow'
-                : 'r10-wizard-footer-inner'
-            }
-          >
-            <div>{footerLeft}</div>
-            <div className="r10-wizard-footer-right">{footerRight}</div>
-          </div>
-        </div>
-      )}
     </section>
   );
 }

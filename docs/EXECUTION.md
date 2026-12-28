@@ -210,3 +210,11 @@ Sem deploy, sem alteração de DNS, sem banco remoto, sem modificação em `juka
 - Auditoria `:hover`: `0` seletores fora de `@media (hover: hover) and (pointer: fine)`.
 - `docs/design/prototypes/r08/SHA256SUMS`: **11/11 OK** (`0` diff em `r08/`).
 - Staging Worker (`festi-staging`, versão `400bc29f-eb72-4c16-b29a-1be18bd22b7c`) publicado e validado ao vivo.
+
+### Refino R10.5 — Navegação no topo, fim do "Pular", 7 etapas e `CollapsibleSection` (27/12/2026)
+- **`Voltar` / `Continuar` no topo** dentro de `.r10-stepper-bar` (zero rodapé no wizard); botão `"Pular esta etapa"` removido.
+- **7 etapas distintas em `EventWizardFlow`:** `O evento` → `Cardápio` → `Personalizados` → `Quantidades` → `Compras` → `Convite` → `Extras`.
+- **Sugestões automáticas em tempo real** ao adicionar/remover itens (preservando edições manuais); botão `"Reaplicar sugestões"` removido em favor de faixa informativa `.r10-info-strip`.
+- **Novo [CollapsibleSection.tsx](../src/components/ui/CollapsibleSection.tsx):** substituiu todos os `<details>`/`<summary>` nativos dentro de componentes React (`Ajustes de cálculo` e `Configurações do link`) por chevron Lucide animado.
+- **Verificações:** `pnpm check` (92 arquivos, Vitest **15/15 arquivos · 63/63 testes**, build 16 páginas), `pnpm test:e2e` (**16/16 Playwright + `axe-core` WCAG 2.2 AA**), 5 capturas desktop/mobile (`details: 0`, `footers: 0`), `:hover` audit (`0` fora de `@media`), `r08/SHA256SUMS` (`11/11 OK`).
+- Staging Worker (`festi-staging`, versão `0023197e-f50b-4fc5-8d80-ad4549993415`) publicado e validado ao vivo.

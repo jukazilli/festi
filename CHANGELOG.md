@@ -2,6 +2,13 @@
 
 Todas as entregas notáveis do produto Festi (`jukazilli/festi`) são registradas aqui.
 
+## [0.7.1] — Onda R10.5: Navegação no topo, fim do "Pular", etapas separadas e sugestões automáticas (27/12/2026)
+- `Voltar` e `Continuar` movidos para a barra superior do `WizardShell` (zero barra de rodapé).
+- Botão `"Pular esta etapa"` removido; etapas vazias/opcionais avançam naturalmente com `Continuar`.
+- `EventWizardFlow` expandido para **7 etapas distintas**: `O evento` → `Cardápio` → `Personalizados` → `Quantidades` → `Compras` → `Convite` → `Extras`.
+- Sugestões contextuais aplicadas/redistribuídas automaticamente ao adicionar/remover itens (preservando edições manuais); botão `"Reaplicar sugestões"` removido.
+- Criado `src/components/ui/CollapsibleSection.tsx` (chevron Lucide animado) substituindo `<details>`/`<summary>` nativos em `Ajustes de cálculo` e `Configurações do link`.
+
 ## [0.7.0] — Ondas R10 UI/UX: WizardShell único estilo `tic.`, barras de rolagem e prévia sem recorte (27/12/2026)
 - **WizardShell único (`src/components/ui/WizardShell.tsx`):** stepper horizontal numerado em linha limpa logo abaixo do header e rodapé único (`Voltar` | `Pular esta etapa` opcional | `Continuar`), mantendo header e footer do Festi e rolando automaticamente para o topo ao trocar de etapa.
 - **Fim do "wizard dentro de wizard":** `EventWizardFlow`, `PartyCalculatorApp` (embutido e standalone), `PlannerWorkspaceApp` (embutido), `InviteEditorPanel` (embutido em tela única 2 colunas) e wizard de `/casamento` unificados sem steppers ou rodapés duplicados.

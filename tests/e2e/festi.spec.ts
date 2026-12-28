@@ -292,6 +292,32 @@ test.describe('Festi — Fatia 2 (Conta SSO, Multi-Eventos e Sincronização com
     await page.route(
       '**/api/v1/events/33333333-3333-4333-8333-333333333333/invite',
       async (route) => {
+        if (route.request().method() === 'PUT') {
+          const body = JSON.parse(route.request().postData() ?? '{}') as Record<string, unknown>;
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              invite: {
+                eventId: '33333333-3333-4333-8333-333333333333',
+                publicToken: 'festi_e2e_fatia2_invite_token_1234',
+                title: body.title ?? 'Festa da Ana SSO',
+                message: body.message ?? '',
+                location: body.location ?? '',
+                eventDate: body.eventDate ?? null,
+                rsvpDeadline: body.rsvpDeadline ?? null,
+                rsvpClosed: false,
+                theme: body.theme ?? 'party',
+                maxGuestsPerGroup: 6,
+                version: 1,
+                createdAt: '2026-12-27T12:00:00Z',
+                updatedAt: '2026-12-27T12:00:00Z',
+              },
+              sharePath: '/convite?t=festi_e2e_fatia2_invite_token_1234',
+            }),
+          });
+          return;
+        }
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -409,9 +435,9 @@ test.describe('Festi — Fatia 2 (Conta SSO, Multi-Eventos e Sincronização com
     await expect(page.getByText('Cardápio importado da calculadora')).toBeVisible();
     await page.getByRole('button', { name: 'Criar evento e continuar' }).click();
 
-    // Avança pelas etapas opcionais do assistente guiado R09 usando "Pular esta etapa"
-    await page.getByRole('button', { name: 'Pular esta etapa' }).click(); // compras
-    await page.getByRole('button', { name: 'Pular esta etapa' }).click(); // convite
+    // Avança pelas etapas do assistente guiado R10 usando apenas "Continuar" no topo (sem botão Pular)
+    await page.getByRole('button', { name: 'Continuar' }).click(); // compras -> convite
+    await page.getByRole('button', { name: 'Continuar' }).click(); // convite -> extras
     await page.getByRole('button', { name: 'Concluir e abrir painel' }).click();
 
     // 3. Painel limpo R09 (Action Hub sem abas aninhadas)
@@ -1614,10 +1640,31 @@ test.describe('Festi — Fatia 4 e Fatia 5 (Recepção QR, Presentes, Casamento 
       }),
     );
 
-    const assertSingleWizardChrome = async (stepLabel: string) => {
-      await expect(page.locator('.r10-wizard-footer'), stepLabel).toHaveCount(1);
+    await page.route(`**/api/v1/events/${evId}/plan`, (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          plan: JSON.parse(r.request().postData() ?? '{}').plan,
+          planVersion: 1,
+          countSource: 'estimated',
+        }),
+      }),
+    );
+
+    const assertCleanTopWizard = async (stepLabel: string) => {
+      await expect(page.locator('.r10-wizard-footer'), stepLabel).toHaveCount(0);
       await expect(page.locator('.wizard-foot'), stepLabel).toHaveCount(0);
       await expect(page.locator('.mod-progress'), stepLabel).toHaveCount(0);
+      await expect(page.locator('.r10-wizard details'), stepLabel).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Pular esta etapa' }), stepLabel).toHaveCount(
+        0,
+      );
+      await expect(
+        page.getByRole('button', { name: 'Reaplicar sugestões' }),
+        stepLabel,
+      ).toHaveCount(0);
+      await expect(page.locator('.r10-top-nav-actions'), stepLabel).toHaveCount(1);
       const axe = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
         .analyze();
@@ -1630,23 +1677,50 @@ test.describe('Festi — Fatia 4 e Fatia 5 (Recepção QR, Presentes, Casamento 
     await page.setViewportSize({ width: 1280, height: 860 });
     await page.goto('/eventos?novo=1');
     await page.getByLabel('Nome do evento').fill('Festa Limpa R10');
-    await assertSingleWizardChrome('Etapa 1');
+    await assertCleanTopWizard('Etapa 1 - O evento');
     await page.getByRole('button', { name: 'Criar evento e continuar' }).click();
 
-    await expect(page.getByRole('heading', { level: 1, name: 'Monte seu cardápio' })).toBeVisible();
-    await assertSingleWizardChrome('Etapa 2');
-    await page.getByRole('button', { name: 'Pular esta etapa' }).click();
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Escolha os itens do cardápio' }),
+    ).toBeVisible();
+    await page.getByLabel(/Buscar no catálogo/).fill('coxinha');
+    await page.getByRole('button', { name: 'Adicionar Coxinha' }).click();
+    await page.getByLabel(/Buscar no catálogo/).fill('risoles');
+    await page.getByRole('button', { name: 'Adicionar Risoles' }).click();
+    await assertCleanTopWizard('Etapa 2 - Cardápio');
+    await page.getByRole('button', { name: 'Continuar' }).click();
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Itens personalizados' }),
+    ).toBeVisible();
+    await page.getByLabel('Nome do item').fill('Lembrancinha especial');
+    await page.getByRole('button', { name: 'Adicionar item' }).click();
+    await expect(page.getByText('Lembrancinha especial')).toBeVisible();
+    await assertCleanTopWizard('Etapa 3 - Personalizados');
+    await page.getByRole('button', { name: 'Continuar' }).click();
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Ajustar quantidades' }),
+    ).toBeVisible();
+    // Sugestão distribuída automaticamente (2 salgados => 8/adulto × 20 + 4/criança × 5 = 180 un cada)
+    await expect(page.locator('article', { hasText: 'Coxinha' })).toContainText('180 un');
+    await expect(page.locator('article', { hasText: 'Risoles' })).toContainText('180 un');
+    // CollapsibleSection estilizado (zero <details> nativo)
+    await page.getByRole('button', { name: 'Ajustes de cálculo' }).first().click();
+    await expect(page.getByLabel('Modo de cálculo').first()).toBeVisible();
+    await assertCleanTopWizard('Etapa 4 - Quantidades');
+    await page.getByRole('button', { name: 'Continuar' }).click();
 
     await expect(
       page.getByRole('heading', { level: 1, name: 'Compras e orçamento' }),
     ).toBeVisible();
-    await assertSingleWizardChrome('Etapa 3');
-    await page.getByRole('button', { name: 'Pular esta etapa' }).click();
+    await assertCleanTopWizard('Etapa 5 - Compras');
+    await page.getByRole('button', { name: 'Continuar' }).click();
 
     await expect(
       page.getByRole('heading', { level: 1, name: 'Personalize seu convite digital' }),
     ).toBeVisible();
-    await assertSingleWizardChrome('Etapa 4');
+    await assertCleanTopWizard('Etapa 6 - Convite');
 
     // Confere zero recorte na prévia do convite e zero overflow em 1280px e 390px
     for (const vp of [
@@ -1671,6 +1745,6 @@ test.describe('Festi — Fatia 4 e Fatia 5 (Recepção QR, Presentes, Casamento 
     await expect(
       page.getByRole('heading', { level: 1, name: 'Recursos extras (opcionais)' }),
     ).toBeVisible();
-    await assertSingleWizardChrome('Etapa 5');
+    await assertCleanTopWizard('Etapa 7 - Extras');
   });
 });

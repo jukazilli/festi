@@ -31,8 +31,10 @@ const EVENT_TYPES: readonly EventType[] = [
 const WIZARD_STEPS = [
   'O evento',
   'Cardápio',
-  'Compras e orçamento',
-  'Convite digital',
+  'Personalizados',
+  'Quantidades',
+  'Compras',
+  'Convite',
   'Extras',
 ] as const;
 
@@ -76,29 +78,37 @@ export function EventWizardFlow({
   const [kids, setKids] = useState(String(existingEvent?.estimatedKids ?? importDraft?.kids ?? 0));
   const [idemKey] = useState(() => createId());
 
-  // Estado sincronizado da Etapa 2 (Cardápio) e callback de salvar da Etapa 4 (Convite)
-  const menuPlanRef = useRef<PartyPlan | null>(null);
+  // Estado compartilhado entre Cardápio -> Personalizados -> Quantidades
+  const [menuPlan, setMenuPlan] = useState<PartyPlan>(
+    () =>
+      importDraft ??
+      createEmptyPlan({
+        ...(existingEvent?.id ? { id: existingEvent.id } : {}),
+        title: existingEvent?.title ?? '',
+        eventType: existingEvent?.eventType ?? 'Aniversário',
+        eventDate: existingEvent?.eventDate ?? null,
+        adults: existingEvent?.estimatedAdults || 15,
+        kids: existingEvent?.estimatedKids || 0,
+      }),
+  );
+
+  // Callback de salvar da Etapa 6 (Convite)
   const saveInviteRef = useRef<(() => Promise<boolean>) | null>(null);
-
-  const handleMenuPlanChange = useCallback((plan: PartyPlan) => {
-    menuPlanRef.current = plan;
-  }, []);
-
   const handleRegisterInviteSave = useCallback((fn: (() => Promise<boolean>) | null) => {
     saveInviteRef.current = fn;
   }, []);
 
-  // Etapa 5 — Opcionais
+  // Etapa 7 — Extras opcionais
   const [enableGifts, setEnableGifts] = useState(false);
   const [enableAccessQr, setEnableAccessQr] = useState(
     existingEvent?.accessControlEnabled ?? false,
   );
 
-  async function handleStep1Submit(e: React.SyntheticEvent<HTMLFormElement>) {
+  async function handleStep0Submit(e: React.SyntheticEvent<HTMLFormElement>) {
     e.preventDefault();
     setError('');
     if (event) {
-      setStep(importDraft ? 2 : 1);
+      setStep(importDraft ? 4 : 1);
       return;
     }
 
@@ -130,17 +140,26 @@ export function EventWizardFlow({
       setError(res.message);
       return;
     }
-    setEvent(res.value.event);
-    onToast('Evento criado! Continue pelas etapas ou pule o que preferir.');
-    setStep(importDraft ? 2 : 1);
+    const created = res.value.event;
+    setEvent(created);
+    setMenuPlan((prev) => ({
+      ...prev,
+      id: created.id,
+      title: created.title,
+      eventType: created.eventType,
+      eventDate: created.eventDate,
+      adults: created.estimatedAdults || 10,
+      kids: created.estimatedKids || 0,
+    }));
+    onToast('Evento criado! Avance no topo ou ajuste o que preferir.');
+    setStep(importDraft ? 4 : 1);
   }
 
-  async function handleContinueStep2() {
+  async function handleContinueQuantities() {
     if (!event) return;
-    const plan = menuPlanRef.current;
-    const activeCount = plan ? plan.items.filter((i) => !i.archived).length : 0;
-    if (!plan || activeCount === 0) {
-      setStep(2);
+    const activeCount = menuPlan.items.filter((i) => !i.archived).length;
+    if (activeCount === 0) {
+      setStep(4);
       return;
     }
     setSaving(true);
@@ -148,7 +167,7 @@ export function EventWizardFlow({
     const res = await saveRemoteEventPlan(event.id, {
       expectedVersion: event.planVersion,
       countSource: 'estimated',
-      plan: { ...plan, id: event.id, title: event.title },
+      plan: { ...menuPlan, id: event.id, title: event.title },
     });
     setSaving(false);
     if (!res.ok) {
@@ -161,24 +180,24 @@ export function EventWizardFlow({
     }
     setEvent((cur) => (cur ? { ...cur, hasPlan: true, planVersion: res.value.planVersion } : cur));
     onToast('Cardápio salvo no evento.');
-    setStep(2);
+    setStep(4);
   }
 
-  async function handleContinueStep4() {
+  async function handleContinueInvite() {
     setError('');
     if (!saveInviteRef.current) {
-      setStep(4);
+      setStep(6);
       return;
     }
     setSaving(true);
     const ok = await saveInviteRef.current();
     setSaving(false);
     if (ok) {
-      setStep(4);
+      setStep(6);
     }
   }
 
-  async function handleFinishStep5() {
+  async function handleFinishExtras() {
     if (!event) return;
     setSaving(true);
     setError('');
@@ -211,17 +230,17 @@ export function EventWizardFlow({
     onComplete(nextEvent);
   }
 
-  const isNarrow = step === 0 || step === 4;
+  const isNarrow = step !== 4 && step !== 5;
 
-  const footerLeft =
+  const backAction =
     step === 0 ? (
-      <button type="button" className="btn btn--outline" onClick={onCancel}>
-        Cancelar
+      <button type="button" className="btn btn--outline btn--sm" onClick={onCancel}>
+        Voltar
       </button>
     ) : (
       <button
         type="button"
-        className="btn btn--outline"
+        className="btn btn--outline btn--sm"
         disabled={saving}
         onClick={() => {
           setError('');
@@ -232,54 +251,47 @@ export function EventWizardFlow({
       </button>
     );
 
-  const footerRight =
+  const primaryAction =
     step === 0 ? (
-      <button type="submit" form="festi-wizard-step1" className="btn" disabled={saving}>
+      <button type="submit" form="festi-wizard-step0" className="btn btn--sm" disabled={saving}>
         {saving ? 'Salvando...' : event ? 'Continuar' : 'Criar evento e continuar'}
       </button>
     ) : step === 1 ? (
-      <>
-        <button type="button" className="link-btn" disabled={saving} onClick={() => setStep(2)}>
-          Pular esta etapa
-        </button>
-        <button
-          type="button"
-          className="btn"
-          disabled={saving}
-          onClick={() => void handleContinueStep2()}
-        >
-          {saving ? 'Salvando...' : 'Continuar'}
-        </button>
-      </>
+      <button type="button" className="btn btn--sm" onClick={() => setStep(2)}>
+        Continuar
+      </button>
     ) : step === 2 ? (
-      <>
-        <button type="button" className="link-btn" onClick={() => setStep(3)}>
-          Pular esta etapa
-        </button>
-        <button type="button" className="btn" onClick={() => setStep(3)}>
-          Continuar
-        </button>
-      </>
+      <button type="button" className="btn btn--sm" onClick={() => setStep(3)}>
+        Continuar
+      </button>
     ) : step === 3 ? (
-      <>
-        <button type="button" className="link-btn" disabled={saving} onClick={() => setStep(4)}>
-          Pular esta etapa
-        </button>
-        <button
-          type="button"
-          className="btn"
-          disabled={saving}
-          onClick={() => void handleContinueStep4()}
-        >
-          {saving ? 'Salvando...' : 'Continuar'}
-        </button>
-      </>
+      <button
+        type="button"
+        className="btn btn--sm"
+        disabled={saving}
+        onClick={() => void handleContinueQuantities()}
+      >
+        {saving ? 'Salvando...' : 'Continuar'}
+      </button>
+    ) : step === 4 ? (
+      <button type="button" className="btn btn--sm" onClick={() => setStep(5)}>
+        Continuar
+      </button>
+    ) : step === 5 ? (
+      <button
+        type="button"
+        className="btn btn--sm"
+        disabled={saving}
+        onClick={() => void handleContinueInvite()}
+      >
+        {saving ? 'Salvando...' : 'Continuar'}
+      </button>
     ) : (
       <button
         type="button"
-        className="btn"
+        className="btn btn--sm"
         disabled={saving}
-        onClick={() => void handleFinishStep5()}
+        onClick={() => void handleFinishExtras()}
       >
         {saving ? 'Finalizando...' : 'Concluir e abrir painel'}
       </button>
@@ -298,13 +310,8 @@ export function EventWizardFlow({
           setStep(idx);
         }
       }}
-      topRightAction={
-        <button type="button" className="link-btn" onClick={onCancel}>
-          Meus eventos
-        </button>
-      }
-      footerLeft={footerLeft}
-      footerRight={footerRight}
+      backAction={backAction}
+      primaryAction={primaryAction}
     >
       {error && (
         <div className="alert alert--error" role="alert" style={{ marginBottom: '20px' }}>
@@ -315,15 +322,15 @@ export function EventWizardFlow({
       {/* Etapa 1: Dados do evento */}
       {step === 0 && (
         <form
-          id="festi-wizard-step1"
+          id="festi-wizard-step0"
           className="stack"
           style={{ gap: '20px' }}
-          onSubmit={handleStep1Submit}
+          onSubmit={handleStep0Submit}
           noValidate
         >
           <div className="r10-wizard-heading" style={{ marginBottom: '4px' }}>
             <h1>Vamos começar pelo evento</h1>
-            <p>Depois você decide quais etapas configurar agora e quais pular.</p>
+            <p>Defina os dados básicos para criar seu evento.</p>
           </div>
 
           {importDraft && (
@@ -423,29 +430,43 @@ export function EventWizardFlow({
         </form>
       )}
 
-      {/* Etapa 2: Cardápio (embutido, sem stepper nem rodapé interno) */}
+      {/* Etapa 2: Cardápio */}
       {step === 1 && event && (
         <PartyCalculatorApp
           embedded
-          initialPlan={createEmptyPlan({
-            id: event.id,
-            title: event.title,
-            eventType: event.eventType,
-            eventDate: event.eventDate,
-            adults: event.estimatedAdults || 10,
-            kids: event.estimatedKids || 0,
-          })}
-          onPlanChange={handleMenuPlanChange}
+          embeddedView="catalog"
+          controlledPlan={menuPlan}
+          onPlanChange={setMenuPlan}
         />
       )}
 
-      {/* Etapa 3: Compras e orçamento (embutido, sem rodapé duplicado) */}
+      {/* Etapa 3: Itens personalizados */}
       {step === 2 && event && (
+        <PartyCalculatorApp
+          embedded
+          embeddedView="custom"
+          controlledPlan={menuPlan}
+          onPlanChange={setMenuPlan}
+        />
+      )}
+
+      {/* Etapa 4: Ajustar quantidades */}
+      {step === 3 && event && (
+        <PartyCalculatorApp
+          embedded
+          embeddedView="quantities"
+          controlledPlan={menuPlan}
+          onPlanChange={setMenuPlan}
+        />
+      )}
+
+      {/* Etapa 5: Compras e orçamento */}
+      {step === 4 && event && (
         <PlannerWorkspaceApp embeddedEventId={event.id} initialTab="shopping" />
       )}
 
-      {/* Etapa 4: Convite digital (embutido, tela única, zero wizard dentro de wizard) */}
-      {step === 3 && event && (
+      {/* Etapa 6: Convite digital */}
+      {step === 5 && event && (
         <InviteEditorPanel
           embedded
           event={event}
@@ -455,8 +476,8 @@ export function EventWizardFlow({
         />
       )}
 
-      {/* Etapa 5: Extras opcionais */}
-      {step === 4 && event && (
+      {/* Etapa 7: Extras opcionais */}
+      {step === 6 && event && (
         <div className="stack" style={{ gap: '20px' }}>
           <div className="r10-wizard-heading" style={{ marginBottom: '4px' }}>
             <h1>Recursos extras (opcionais)</h1>

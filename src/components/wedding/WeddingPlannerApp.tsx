@@ -212,24 +212,23 @@ export function WeddingPlannerApp() {
             setStep(idx as 0 | 1 | 2);
           }
         }}
-        topRightAction={
-          <a className="link-btn" href="/">
-            Início
-          </a>
-        }
-        footerLeft={
+        backAction={
           step > 0 ? (
             <button
               type="button"
-              className="btn btn--outline"
+              className="btn btn--outline btn--sm"
               onClick={() => setStep((c) => (c > 0 ? ((c - 1) as 0 | 1 | 2) : 0))}
             >
               Voltar
             </button>
-          ) : null
+          ) : (
+            <a className="btn btn--outline btn--sm" href="/">
+              Início
+            </a>
+          )
         }
-        footerRight={
-          <button type="button" className="btn" onClick={handleNextStep}>
+        primaryAction={
+          <button type="button" className="btn btn--sm" onClick={handleNextStep}>
             {step === 2 ? 'Abrir painel do casamento' : 'Continuar'}
           </button>
         }

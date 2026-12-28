@@ -42,3 +42,10 @@
 - Novo teste E2E R10 garantindo `1` `.r10-wizard-footer`, `0` `.wizard-foot` e `0` `.mod-progress` nas 5 etapas do assistente, `cardOverflow <= 1` na prévia de convite e `0` violações `axe-core` WCAG 2.2 AA (`16/16` E2E PASS).
 - 9 capturas desktop (`1280px`) e mobile (`390px`) inspecionadas visualmente (incluindo confirmação pós-fix de `scrollTo(0)` nas Etapas 4 e 5).
 - Aguarda aprovação visual final do titular em staging antes de eventual merge para `main` e autorização de produção.
+
+### Onda R10.5 — Navegação no topo, fim do "Pular", etapas separadas e `CollapsibleSection` — **Concluída em staging (27/12/2026)**
+- **`Voltar` e `Continuar` movidos para o topo:** renderizados em `.r10-top-nav-actions` dentro de `.r10-stepper-bar` (zero barra de rodapé duplicada no wizard).
+- **Remoção total de `"Pular esta etapa"`:** etapas opcionais avançam naturalmente clicando em `Continuar`; validações só travam quando há erro real de dados.
+- **Fluxo de 7 etapas claras em `EventWizardFlow`:** `O evento` → `Cardápio` → `Personalizados` → `Quantidades` → `Compras` → `Convite` → `Extras` (removendo o seletor de 2 abas e o modal de item personalizado de dentro do assistente).
+- **Sugestões automáticas em tempo real:** `toggleCatalogItem` e `removeSelectedItem` redistribuem sugestões contextuais via `applyContextualSuggestions(rawNext, false)` automaticamente (preservando edições manuais); botão **`Reaplicar sugestões`** removido e substituído por faixa informativa limpa `.r10-info-strip`.
+- **Componente `CollapsibleSection.tsx`:** substituiu todos os `<details>`/`<summary>` nativos dentro dos componentes React (`Ajustes de cálculo` e `Configurações do link`) por `<button aria-expanded>` estilizado com `ChevronDown` Lucide girando 180°.
