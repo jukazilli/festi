@@ -14,6 +14,7 @@ import {
   handleParticipationsRequest,
   handlePublicInviteRequest,
 } from './invites';
+import { handleHostTasksRequest } from './tasks';
 import { handleWeddingRequest } from './wedding';
 
 export interface AssetsBinding {
@@ -98,7 +99,7 @@ export default {
       return jsonResponse({
         ok: true,
         product: env.PRODUCT_ID ?? 'festi',
-        slice: 'r09-ux-participations',
+        slice: '6-complete-scope-release-prep',
         env: env.ENV_NAME ?? 'local',
         db: health.db,
         festiAppRole: health.festiAppRole,
@@ -150,6 +151,9 @@ export default {
       const weddingResponse = await handleWeddingRequest(request, url, env, jsonResponse);
       if (weddingResponse) return weddingResponse;
 
+      const tasksResponse = await handleHostTasksRequest(request, url, env, jsonResponse);
+      if (tasksResponse) return tasksResponse;
+
       const inviteGuestResponse = await handleHostInviteAndGuestRequest(
         request,
         url,
@@ -170,7 +174,12 @@ export default {
 
     const assetResponse = await env.ASSETS.fetch(request);
     if (isPrivateRoute(pathname)) {
-      return withHeaders(assetResponse, PRIVATE_NOINDEX_HEADERS);
+      const headers: Record<string, string> = { ...PRIVATE_NOINDEX_HEADERS };
+      // Permite leitura de QR pela câmera exclusivamente na tela de recepção
+      if (pathname === '/recepcao' || pathname.startsWith('/recepcao/')) {
+        headers['Permissions-Policy'] = 'camera=(self), microphone=(), geolocation=()';
+      }
+      return withHeaders(assetResponse, headers);
     }
 
     const publicHeaders: Record<string, string> = {

@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Camera, Copy, QrCode, ShieldOff, RefreshCw, Trash2, Users } from 'lucide-react';
+import {
+  ArrowLeft,
+  Camera,
+  Copy,
+  History,
+  QrCode,
+  RefreshCw,
+  ShieldOff,
+  Trash2,
+  Users,
+} from 'lucide-react';
 import type {
   AdmissionOverview,
   CheckinOutcome,
@@ -20,6 +30,33 @@ import {
 } from '../../infrastructure/apiClient';
 import { QrPassCard } from './QrPassCard';
 
+const LOG_ACTION_LABELS: Readonly<Record<string, string>> = {
+  issued: 'QR emitido',
+  reissued: 'QR reemitido',
+  revoked: 'QR revogado',
+  checkin_authorized: 'Entrada autorizada',
+  checkin_duplicate: 'Entrada duplicada bloqueada',
+  checkin_rejected: 'Leitura recusada',
+  checkin_undone: 'Entrada estornada',
+  reception_link_created: 'Link de equipe criado',
+  reception_link_revoked: 'Link de equipe revogado',
+};
+
+function formatLogAction(action: string): string {
+  return LOG_ACTION_LABELS[action] ?? action;
+}
+
+function formatLogDateTime(iso: string): string {
+  try {
+    return new Intl.DateTimeFormat('pt-BR', {
+      dateStyle: 'short',
+      timeStyle: 'short',
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
 export function ReceptionStaffApp() {
   const [mode, setMode] = useState<'loading' | 'staff' | 'host'>('loading');
   const [staffToken, setStaffToken] = useState('');
@@ -35,6 +72,7 @@ export function ReceptionStaffApp() {
 
   const [showPassesModal, setShowPassesModal] = useState(false);
   const [showLinksModal, setShowLinksModal] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [staffLabel, setStaffLabel] = useState('');
   const [latestStaffUrl, setLatestStaffUrl] = useState('');
 
@@ -236,9 +274,23 @@ export function ReceptionStaffApp() {
                 </button>
               </>
             )}
+            <button
+              type="button"
+              className="btn btn--outline btn--sm"
+              onClick={() => setShowHistoryModal(true)}
+            >
+              <History size={15} aria-hidden="true" />
+              Histórico
+            </button>
           </div>
         )}
       </header>
+
+      {error && (
+        <div className="alert alert--error" role="alert" style={{ marginBottom: '16px' }}>
+          {error}
+        </div>
+      )}
 
       {mode === 'host' && hostOverview && !hostOverview.accessControlEnabled ? (
         <div className="card stack" style={{ maxWidth: '560px' }}>
@@ -437,9 +489,12 @@ export function ReceptionStaffApp() {
                       ? await hostUndoCheckin(eventId, undoTarget.guestId, undoReason)
                       : await staffUndoCheckin(staffToken, undoTarget.guestId, undoReason);
                   if (res.ok) {
+                    setError('');
                     setUndoTarget(null);
                     if (mode === 'host') await loadHost(eventId);
                     else await loadStaff(staffToken);
+                  } else {
+                    setError(res.message);
                   }
                 }}
               >
@@ -489,7 +544,11 @@ export function ReceptionStaffApp() {
                           type="button"
                           className="btn btn--outline btn--sm"
                           onClick={async () => {
-                            await reissueCredential(eventId, g.guestId);
+                            const res = await reissueCredential(eventId, g.guestId);
+                            if (!res.ok) {
+                              setError(res.message);
+                              return;
+                            }
                             await loadHost(eventId);
                           }}
                         >
@@ -500,7 +559,11 @@ export function ReceptionStaffApp() {
                           type="button"
                           className="btn btn--danger btn--sm"
                           onClick={async () => {
-                            await revokeCredential(eventId, g.guestId);
+                            const res = await revokeCredential(eventId, g.guestId);
+                            if (!res.ok) {
+                              setError(res.message);
+                              return;
+                            }
                             await loadHost(eventId);
                           }}
                         >
@@ -518,7 +581,11 @@ export function ReceptionStaffApp() {
                       type="button"
                       className="btn btn--sm"
                       onClick={async () => {
-                        await reissueCredential(eventId, g.guestId);
+                        const res = await reissueCredential(eventId, g.guestId);
+                        if (!res.ok) {
+                          setError(res.message);
+                          return;
+                        }
                         await loadHost(eventId);
                       }}
                     >
@@ -556,9 +623,12 @@ export function ReceptionStaffApp() {
                 if (!staffLabel.trim()) return;
                 const res = await createReceptionStaffLink(eventId, staffLabel.trim());
                 if (res.ok) {
+                  setError('');
                   setLatestStaffUrl(`${window.location.origin}${res.value.sharePath}`);
                   setStaffLabel('');
                   await loadHost(eventId);
+                } else {
+                  setError(res.message);
                 }
               }}
             >
@@ -602,7 +672,11 @@ export function ReceptionStaffApp() {
                       className="btn btn--outline btn--sm btn--icon"
                       aria-label={`Revogar ${lnk.label}`}
                       onClick={async () => {
-                        await revokeReceptionStaffLink(eventId, lnk.id);
+                        const res = await revokeReceptionStaffLink(eventId, lnk.id);
+                        if (!res.ok) {
+                          setError(res.message);
+                          return;
+                        }
                         await loadHost(eventId);
                       }}
                     >
@@ -612,6 +686,51 @@ export function ReceptionStaffApp() {
                 </div>
               ))}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Histórico de utilização e auditoria (Host) */}
+      {showHistoryModal && hostOverview && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="rec-history-title"
+        >
+          <div
+            className="modal-panel"
+            style={{ width: 'min(640px, 100%)', maxHeight: '85vh', overflow: 'auto' }}
+          >
+            <div className="row-between">
+              <h2 id="rec-history-title" style={{ fontSize: '20px' }}>
+                Histórico de recepção
+              </h2>
+              <button
+                type="button"
+                className="btn btn--outline btn--sm"
+                onClick={() => setShowHistoryModal(false)}
+              >
+                Fechar
+              </button>
+            </div>
+            {hostOverview.logs.length === 0 ? (
+              <p className="small">Nenhum registro de emissão, entrada ou estorno ainda.</p>
+            ) : (
+              <div className="stack" style={{ gap: '8px' }}>
+                {hostOverview.logs.map((entry) => (
+                  <div key={entry.id} className="r7-entry">
+                    <div>
+                      <strong>{formatLogAction(entry.action)}</strong>
+                      <small style={{ display: 'block' }}>
+                        {entry.actorLabel} · {formatLogDateTime(entry.createdAt)}
+                        {entry.reason ? ` · Motivo: ${entry.reason}` : ''}
+                      </small>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

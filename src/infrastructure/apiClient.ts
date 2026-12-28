@@ -32,6 +32,12 @@ import type {
   UserParticipation,
 } from '../domain/invites/types';
 import type { PartyPlan } from '../domain/planning/types';
+import type {
+  CreateHostTaskInput,
+  HostTask,
+  HostTaskSummary,
+  UpdateHostTaskInput,
+} from '../domain/tasks/types';
 import type { WeddingPlanData } from '../domain/wedding/types';
 
 export interface AuthMeResponse {
@@ -551,4 +557,50 @@ export function claimRsvpParticipation(input: {
     method: 'POST',
     body: JSON.stringify(input),
   });
+}
+
+// Fatia 6: Tarefas do anfitrião por evento
+export function listEventTasks(
+  eventId: string,
+): Promise<ApiResult<{ tasks: readonly HostTask[]; summary: HostTaskSummary }>> {
+  return apiRequest<{ tasks: readonly HostTask[]; summary: HostTaskSummary }>(
+    `/api/v1/events/${encodeURIComponent(eventId)}/tasks`,
+  );
+}
+
+export function createEventTask(
+  eventId: string,
+  input: CreateHostTaskInput,
+): Promise<ApiResult<{ task: HostTask }>> {
+  return apiRequest<{ task: HostTask }>(`/api/v1/events/${encodeURIComponent(eventId)}/tasks`, {
+    method: 'POST',
+    body: JSON.stringify(input),
+  });
+}
+
+export function seedEventTasks(
+  eventId: string,
+): Promise<ApiResult<{ tasks: readonly HostTask[]; summary: HostTaskSummary }>> {
+  return apiRequest<{ tasks: readonly HostTask[]; summary: HostTaskSummary }>(
+    `/api/v1/events/${encodeURIComponent(eventId)}/tasks/seed`,
+    { method: 'POST' },
+  );
+}
+
+export function updateEventTask(
+  eventId: string,
+  taskId: string,
+  patch: UpdateHostTaskInput,
+): Promise<ApiResult<{ task: HostTask }>> {
+  return apiRequest<{ task: HostTask }>(
+    `/api/v1/events/${encodeURIComponent(eventId)}/tasks/${encodeURIComponent(taskId)}`,
+    { method: 'PATCH', body: JSON.stringify(patch) },
+  );
+}
+
+export function deleteEventTask(eventId: string, taskId: string): Promise<ApiResult<{ ok: true }>> {
+  return apiRequest<{ ok: true }>(
+    `/api/v1/events/${encodeURIComponent(eventId)}/tasks/${encodeURIComponent(taskId)}`,
+    { method: 'DELETE' },
+  );
 }

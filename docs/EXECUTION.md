@@ -158,3 +158,35 @@ Sem deploy, sem alteração de DNS, sem banco remoto, sem modificação em `juka
   - `/recepcao`, `/convite`, `/presentes`, `/eventos` → `200`, `X-Robots-Tag: noindex, nofollow`, `Cache-Control: private, no-store`.
   - `/casamento` → `200`, `X-Robots-Tag: noindex, nofollow`.
 - `docs/design/prototypes/r08/SHA256SUMS`: **11/11 íntegros** (`0` diff em `r08/`).
+
+---
+
+## Registro de execução — Fatia 6: Tarefas do anfitrião, correções reais e release prep (27/12/2026)
+
+- Branch: `feat/festi-slice-6-tasks-and-release-prep` (a partir de `feat/festi-r09-ux-evolution` / `9323ce8`).
+- Escopo funcional completo entregue antes das ondas de refino visual **R10 UI/UX** ([R10_UX_UI_BACKLOG.md](design/R10_UX_UI_BACKLOG.md)).
+- Produção (`.env.production`), DNS `festi.satortenet.com`, `PRODUCT_REGISTRY.festi` e `docs/design/prototypes/r08/` permanecem intocados.
+
+### Entregas principais
+- **Tarefas do anfitrião por evento:** `db/006_festi_host_tasks.sql` + `.down.sql` (aplicada em staging Neon; `pnpm db:verify-rls` **24/24 PASS**), domínio puro (`src/domain/tasks/`), Worker `worker/tasks.ts` (`/api/v1/events/:id/tasks*`, seed opt-in único com `409`), `HostTasksPanel.tsx` e card `Tarefas do anfitrião` no Action Hub (`?tab=tasks`).
+- **Correções funcionais e de segurança:**
+  - `Permissions-Policy: camera=(self)` exclusivamente em `/recepcao` (`camera=()` mantido nas demais rotas) para desbloquear leitura de QR em navegadores reais.
+  - Modal **`Histórico`** em `/recepcao?eventId=<id>` (modo anfitrião) exibindo `hostOverview.logs` com rótulos pt-BR, além de exibição explícita de erros em `undo`, `reissue`, `revoke` e gestão de links de equipe.
+  - Link quebrado `Recepção QR` em `WeddingPlannerApp.tsx` corrigido para `/recepcao?eventId=<id>` e atalhos para `Cardápio e compras` e `Tarefas do evento` adicionados.
+- **Documentação e CI:** `.github/workflows/ci.yml`, [API_AND_SCHEMA_CONTRACT.md](architecture/API_AND_SCHEMA_CONTRACT.md), [TRACEABILITY_R03_R08.md](engineering/TRACEABILITY_R03_R08.md), [QA_AND_RELEASE_RUNBOOK.md](engineering/QA_AND_RELEASE_RUNBOOK.md), [R10_UX_UI_BACKLOG.md](design/R10_UX_UI_BACKLOG.md) e [CHANGELOG.md](../CHANGELOG.md).
+
+### Evidências verificadas (Fatia 6)
+- `pnpm check`: **passou** (Prettier, ESLint 0 erros, `astro check` 90 arquivos 0 erros/warnings/hints, `tsc` app & worker, Vitest **15/15 arquivos & 63/63 testes**, build SSG **16 páginas**).
+- `pnpm test:e2e`: **15/15 testes Playwright + `axe-core` WCAG 2.2 AA PASS** (incluindo `Tarefas do anfitrião` com atualização otimista e rollback + modal `Histórico` em `/recepcao?eventId=...`).
+- `pnpm db:verify-rls` (Neon staging): **24/24 PASS** (rollback limpo).
+- `docs/design/prototypes/r08/SHA256SUMS`: **11/11 OK** (`0` diff em `r08/`).
+- Auditoria `:hover` em `src/styles/global.css`: `0` seletores fora de `@media (hover: hover) and (pointer: fine)`.
+- Staging Worker (`festi-staging`, versão `1aeb4290-abf6-416c-9751-cc6f09e21efe`) validado ao vivo:
+  - `GET /api/v1/health` → `200`, `slice: "6-complete-scope-release-prep"`, `db: "connected"`, `festiAppRole: true`, `ssoBound: true`, `persistence: "neon-rls"`.
+  - `GET /api/v1/events/11111111-1111-4111-8111-111111111111/tasks` → `401`.
+  - `GET /recepcao` → `200`, `Permissions-Policy: camera=(self), microphone=(), geolocation=()`, `X-Robots-Tag: noindex, nofollow`, `Cache-Control: private, no-store`.
+  - `GET /` → `200`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, `X-Robots-Tag: noindex, nofollow`.
+
+### Próxima fase
+- **Ondas R10 UI/UX** (alinhamento ao fluxo limpo estilo `tic.` mantendo header/footer Festi, eliminação de wizard dentro de wizard, correção de barras de rolagem/recorte da prévia de convite e redução de botões simultâneos).
+- Validação manual pelo titular do login SSO real em staging, decisão sobre credenciais Wallet e autorização posterior de produção.

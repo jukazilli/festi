@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   ArrowLeft,
   Calendar,
+  CheckSquare,
   Gift,
   Heart,
   Mail,
@@ -14,12 +15,14 @@ import {
 import { formatEventDatePtBr, type AuthUser, type FestiEvent } from '../../domain/events';
 import type { GuestSummaryCounts, UserParticipation } from '../../domain/invites';
 import { DOMAIN_LIMITS, type EventType, type PartyPlan } from '../../domain/planning';
+import type { HostTaskSummary } from '../../domain/tasks';
 import {
   claimRsvpParticipation,
   deleteRemoteEvent,
   fetchAuthMe,
   getRemoteEvent,
   getRemoteInvite,
+  listEventTasks,
   listRemoteEvents,
   listRemoteGuests,
   listUserParticipations,
@@ -35,6 +38,7 @@ import { AccountGateView } from '../auth/AccountGateView';
 import { GiftListPanel } from '../gifts/GiftListPanel';
 import { GuestListPanel } from '../invites/GuestListPanel';
 import { InviteEditorPanel } from '../invites/InviteEditorPanel';
+import { HostTasksPanel } from '../tasks/HostTasksPanel';
 import { EventWizardFlow } from './EventWizardFlow';
 
 const EVENT_TYPES: readonly EventType[] = [
@@ -48,7 +52,7 @@ const EVENT_TYPES: readonly EventType[] = [
 
 type ViewMode = 'loading' | 'unauth' | 'list' | 'wizard' | 'edit' | 'dashboard';
 type ListScope = 'created' | 'participated';
-type FocusedSection = 'hub' | 'invite' | 'guests' | 'gifts';
+type FocusedSection = 'hub' | 'invite' | 'guests' | 'gifts' | 'tasks';
 
 export function EventsApp() {
   const [mode, setMode] = useState<ViewMode>('loading');
@@ -67,6 +71,7 @@ export function EventsApp() {
 
   const [hasInvite, setHasInvite] = useState(false);
   const [guestSummary, setGuestSummary] = useState<GuestSummaryCounts | null>(null);
+  const [taskSummary, setTaskSummary] = useState<HostTaskSummary | null>(null);
 
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
@@ -118,7 +123,12 @@ export function EventsApp() {
     if (viewParam === 'participated') {
       setListScope('participated');
     }
-    if (targetTab === 'invite' || targetTab === 'guests' || targetTab === 'gifts') {
+    if (
+      targetTab === 'invite' ||
+      targetTab === 'guests' ||
+      targetTab === 'gifts' ||
+      targetTab === 'tasks'
+    ) {
       setSection(targetTab);
     }
 
@@ -192,13 +202,16 @@ export function EventsApp() {
   useEffect(() => {
     if (mode !== 'dashboard' || !selectedEvent) return;
     let active = true;
-    Promise.all([getRemoteInvite(selectedEvent.id), listRemoteGuests(selectedEvent.id)]).then(
-      ([invRes, gstRes]) => {
-        if (!active) return;
-        if (invRes.ok) setHasInvite(Boolean(invRes.value.invite));
-        if (gstRes.ok) setGuestSummary(gstRes.value.summary);
-      },
-    );
+    Promise.all([
+      getRemoteInvite(selectedEvent.id),
+      listRemoteGuests(selectedEvent.id),
+      listEventTasks(selectedEvent.id),
+    ]).then(([invRes, gstRes, tskRes]) => {
+      if (!active) return;
+      if (invRes.ok) setHasInvite(Boolean(invRes.value.invite));
+      if (gstRes.ok) setGuestSummary(gstRes.value.summary);
+      if (tskRes.ok) setTaskSummary(tskRes.value.summary);
+    });
     return () => {
       active = false;
     };
@@ -542,6 +555,15 @@ export function EventsApp() {
             />
           )}
 
+          {section === 'tasks' && (
+            <HostTasksPanel
+              event={selectedEvent}
+              onUnauthorized={handleUnauthorized}
+              onToast={showToast}
+              onSummaryChange={setTaskSummary}
+            />
+          )}
+
           {toast && (
             <div className="toast" role="status" aria-live="polite">
               {toast}
@@ -669,6 +691,19 @@ export function EventsApp() {
               {guestSummary && guestSummary.total > 0
                 ? `${guestSummary.confirmed} confirmado(s)`
                 : 'Gerenciar lista'}
+            </span>
+          </button>
+
+          <button type="button" className="r9-hub-card" onClick={() => setSection('tasks')}>
+            <span className="r9-hub-card__icon" aria-hidden="true">
+              <CheckSquare size={22} />
+            </span>
+            <h3>Tarefas do anfitrião</h3>
+            <p className="small">Checklist, categorias e prazos para não esquecer nada.</p>
+            <span className="r9-hub-card__meta">
+              {taskSummary && taskSummary.total > 0
+                ? `${taskSummary.done}/${taskSummary.total} concluídas`
+                : 'Organizar tarefas'}
             </span>
           </button>
 

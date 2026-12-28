@@ -334,6 +334,17 @@ test.describe('Festi — Fatia 2 (Conta SSO, Multi-Eventos e Sincronização com
     );
 
     await page.route(
+      '**/api/v1/events/33333333-3333-4333-8333-333333333333/tasks',
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ tasks: [], summary: { total: 0, pending: 0, done: 0 } }),
+        });
+      },
+    );
+
+    await page.route(
       '**/api/v1/events/33333333-3333-4333-8333-333333333333/plan',
       async (route) => {
         if (nextSaveMode === 'unauth') {
@@ -578,6 +589,14 @@ test.describe('Festi — Fatia 3 (Convites R08, RSVP público sem login, Convida
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ event: eventData, plan, planVersion: 1, countSource: 'estimated' }),
+      });
+    });
+
+    await page.route(`**/api/v1/events/${evId}/tasks`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ tasks: [], summary: { total: 0, pending: 0, done: 0 } }),
       });
     });
 
@@ -1181,6 +1200,276 @@ test.describe('Festi — Fatia 4 e Fatia 5 (Recepção QR, Presentes, Casamento 
       .analyze();
     expect(
       axeRes.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'),
+    ).toEqual([]);
+  });
+
+  test('Fatia 6: Tarefas do anfitrião (seed, criar, concluir, filtrar, remover) + Histórico da recepção', async ({
+    page,
+  }) => {
+    const evId = '66666666-6666-4666-8666-666666666666';
+    const eventData = {
+      id: evId,
+      kind: 'party',
+      title: 'Festa Completa da Bia',
+      eventType: 'Churrasco',
+      eventDate: '2027-06-15',
+      rsvpDeadline: null,
+      timezone: 'America/Sao_Paulo',
+      location: 'Área Gourmet',
+      estimatedAdults: 20,
+      estimatedKids: 5,
+      accessControlEnabled: true,
+      status: 'active',
+      version: 1,
+      createdAt: '2026-12-27T12:00:00Z',
+      updatedAt: '2026-12-27T12:00:00Z',
+      hasPlan: false,
+      planVersion: null,
+    };
+    let tasks: Array<{
+      id: string;
+      eventId: string;
+      title: string;
+      category: string;
+      dueDate: string | null;
+      status: 'pending' | 'done';
+      position: number;
+      createdAt: string;
+      updatedAt: string;
+    }> = [];
+    const summarizeTasks = () => {
+      const done = tasks.filter((t) => t.status === 'done').length;
+      return { total: tasks.length, pending: tasks.length - done, done };
+    };
+
+    await page.route('**/api/v1/auth/me', (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          authenticated: true,
+          ssoConfigured: true,
+          user: {
+            id: '11111111-1111-4111-8111-111111111111',
+            email: 'bia@example.com',
+            displayName: 'Bia',
+            emailVerified: true,
+          },
+        }),
+      }),
+    );
+    await page.route('**/api/v1/participations', (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ participations: [] }),
+      }),
+    );
+    await page.route('**/api/v1/events', (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ events: [eventData] }),
+      }),
+    );
+    await page.route(`**/api/v1/events/${evId}`, (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          event: eventData,
+          plan: null,
+          planVersion: null,
+          countSource: 'estimated',
+        }),
+      }),
+    );
+    await page.route(`**/api/v1/events/${evId}/invite`, (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          invite: null,
+          sharePath: null,
+          eventDefaults: {
+            title: eventData.title,
+            eventDate: eventData.eventDate,
+            rsvpDeadline: null,
+            location: eventData.location,
+            timezone: eventData.timezone,
+            eventType: eventData.eventType,
+          },
+        }),
+      }),
+    );
+    await page.route(`**/api/v1/events/${evId}/guests`, (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          guests: [],
+          summary: {
+            total: 0,
+            confirmed: 0,
+            confirmedAdults: 0,
+            confirmedKids: 0,
+            confirmedUnknown: 0,
+            pending: 0,
+            declined: 0,
+          },
+        }),
+      }),
+    );
+    await page.route(`**/api/v1/events/${evId}/tasks`, (r) => {
+      if (r.request().method() === 'POST') {
+        const body = JSON.parse(r.request().postData() ?? '{}') as {
+          title: string;
+          category: string;
+          dueDate: string | null;
+        };
+        const created = {
+          id: `t-${tasks.length + 1}`,
+          eventId: evId,
+          title: body.title,
+          category: body.category,
+          dueDate: body.dueDate,
+          status: 'pending' as const,
+          position: tasks.length,
+          createdAt: '2026-12-27T12:00:00Z',
+          updatedAt: '2026-12-27T12:00:00Z',
+        };
+        tasks = [...tasks, created];
+        return r.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ task: created }),
+        });
+      }
+      return r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ tasks, summary: summarizeTasks() }),
+      });
+    });
+    await page.route(`**/api/v1/events/${evId}/tasks/*`, (r) => {
+      const id = r.request().url().split('/').pop() ?? '';
+      if (r.request().method() === 'PATCH') {
+        const patch = JSON.parse(r.request().postData() ?? '{}') as { status?: 'pending' | 'done' };
+        tasks = tasks.map((t) => (t.id === id ? { ...t, ...patch } : t));
+        return r.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ task: tasks.find((t) => t.id === id) }),
+        });
+      }
+      tasks = tasks.filter((t) => t.id !== id);
+      return r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true }),
+      });
+    });
+    await page.route(`**/api/v1/events/${evId}/tasks/seed`, (r) => {
+      tasks = [
+        {
+          id: 't-seed-1',
+          eventId: evId,
+          title: 'Comprar carvão, acendedor e espetos',
+          category: 'Dia da festa',
+          dueDate: null,
+          status: 'pending',
+          position: 0,
+          createdAt: '2026-12-27T12:00:00Z',
+          updatedAt: '2026-12-27T12:00:00Z',
+        },
+      ];
+      return r.fulfill({
+        status: 201,
+        contentType: 'application/json',
+        body: JSON.stringify({ tasks, summary: summarizeTasks() }),
+      });
+    });
+    await page.route(`**/api/v1/events/${evId}/admission/overview`, (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          accessControlEnabled: true,
+          eventTitle: eventData.title,
+          eventDate: eventData.eventDate,
+          location: eventData.location,
+          metrics: { confirmed: 1, entered: 1, waiting: 0 },
+          guests: [
+            {
+              guestId: 'g-1',
+              name: 'Pedro Silva',
+              ageGroup: 'adult',
+              credentialId: 'c-1',
+              credentialStatus: 'active',
+              publicToken: 'festi_e2e_pedro_pass_1234567890',
+              checkedInAt: '2026-12-27T21:00:00Z',
+              checkedInBy: 'Anfitrião',
+            },
+          ],
+          staffLinks: [],
+          logs: [
+            {
+              id: 'log-1',
+              action: 'checkin_authorized',
+              actorType: 'host',
+              actorLabel: 'Organizador',
+              reason: null,
+              createdAt: '2026-12-27T21:00:00Z',
+            },
+          ],
+        }),
+      }),
+    );
+
+    await page.goto(`/eventos?id=${evId}&tab=tasks`);
+    await page.getByRole('button', { name: 'Usar checklist sugerido' }).click();
+    await expect(page.getByText('Comprar carvão, acendedor e espetos')).toBeVisible();
+
+    await page.getByLabel('Nova tarefa').fill('Separar copos reutilizáveis');
+    await page.getByRole('button', { name: 'Adicionar tarefa' }).click();
+    await expect(page.getByText('Separar copos reutilizáveis')).toBeVisible();
+
+    await page.getByRole('checkbox', { name: /Separar copos reutilizáveis/ }).check();
+    await page.getByRole('tab', { name: 'Concluídas (1)' }).click();
+    await expect(page.getByText('Separar copos reutilizáveis')).toBeVisible();
+
+    await page.getByRole('button', { name: 'Remover tarefa Separar copos reutilizáveis' }).click();
+    await expect(page.getByText('Separar copos reutilizáveis')).toHaveCount(0);
+
+    for (const vp of [
+      { width: 390, height: 844 },
+      { width: 1280, height: 800 },
+    ]) {
+      await page.setViewportSize(vp);
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      );
+      expect(overflow, `Overflow em Tarefas (${vp.width}px)`).toBeLessThanOrEqual(1);
+    }
+
+    const taskAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      taskAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'),
+    ).toEqual([]);
+
+    // Histórico na recepção (modo anfitrião)
+    await page.goto(`/recepcao?eventId=${evId}`);
+    await page.getByRole('button', { name: 'Histórico' }).click();
+    await expect(page.getByRole('dialog')).toContainText('Entrada autorizada');
+    await expect(page.getByRole('dialog')).toContainText('Organizador');
+
+    const histAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      histAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'),
     ).toEqual([]);
   });
 });

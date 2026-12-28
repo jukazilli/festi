@@ -19,7 +19,7 @@ describe('Cloudflare Worker Festi (Fatia 2)', () => {
     expect(data).toMatchObject({
       ok: true,
       product: 'festi',
-      slice: 'r09-ux-participations',
+      slice: '6-complete-scope-release-prep',
       db: 'unconfigured',
       festiAppRole: false,
       ssoBound: false,
@@ -62,6 +62,22 @@ describe('Cloudflare Worker Festi (Fatia 2)', () => {
     expect(res.headers.get('X-Robots-Tag')).toBeNull();
     expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff');
     expect(res.headers.get('Content-Security-Policy')).toContain("default-src 'self'");
+  });
+
+  it('libera câmera somente em /recepcao e mantém bloqueada nas demais rotas', async () => {
+    const rec = await worker.fetch(new Request('https://festi.satortenet.com/recepcao'), {
+      ASSETS: makeMockAssets(),
+      ENV_NAME: 'production',
+    });
+    expect(rec.headers.get('Permissions-Policy')).toContain('camera=(self)');
+
+    for (const path of ['/', '/eventos', '/convite']) {
+      const res = await worker.fetch(new Request(`https://festi.satortenet.com${path}`), {
+        ASSETS: makeMockAssets(),
+        ENV_NAME: 'production',
+      });
+      expect(res.headers.get('Permissions-Policy')).toContain('camera=()');
+    }
   });
 
   it('aplica noindex, nofollow na home pública em staging/local', async () => {

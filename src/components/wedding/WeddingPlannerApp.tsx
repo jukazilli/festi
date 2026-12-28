@@ -424,6 +424,18 @@ export function WeddingPlannerApp() {
         <div className="actions-row" style={{ marginBottom: '20px' }}>
           <a
             className="btn btn--outline btn--sm"
+            href={`/planejamento?eventId=${encodeURIComponent(data.eventId)}`}
+          >
+            Cardápio e compras
+          </a>
+          <a
+            className="btn btn--outline btn--sm"
+            href={`/eventos?id=${encodeURIComponent(data.eventId)}&tab=tasks`}
+          >
+            Tarefas do evento
+          </a>
+          <a
+            className="btn btn--outline btn--sm"
             href={`/eventos?id=${encodeURIComponent(data.eventId)}&tab=invite`}
           >
             Convite digital
@@ -442,7 +454,7 @@ export function WeddingPlannerApp() {
           </a>
           <a
             className="btn btn--outline btn--sm"
-            href={`/eventos?id=${encodeURIComponent(data.eventId)}&tab=access`}
+            href={`/recepcao?eventId=${encodeURIComponent(data.eventId)}`}
           >
             Recepção QR
           </a>

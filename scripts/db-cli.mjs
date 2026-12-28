@@ -573,6 +573,56 @@ async function runVerifyRls(client) {
             listC.length === 0,
         );
       }
+
+      // 10. Fatia 6: Tarefas do anfitrião por evento (migration 006)
+      const hasTasksTable = (
+        await client.query("SELECT to_regclass('public.festi_event_tasks') AS t")
+      ).rows[0].t;
+      if (hasTasksTable) {
+        await client.query(`SELECT set_config('app.current_user_id', $1, true)`, [userA]);
+        const insTask = await client.query(
+          `INSERT INTO festi_event_tasks (event_id, owner_user_id, title, category, status, position)
+           VALUES ($1, $2, 'Confirmar bolo', 'Cardápio e compras', 'pending', 1)
+           RETURNING id, status`,
+          [eventA, userA],
+        );
+        const taskId = insTask.rows[0]?.id;
+        const updTask = await client.query(
+          `UPDATE festi_event_tasks SET status = 'done' WHERE id = $1 RETURNING status`,
+          [taskId],
+        );
+        const readA = (
+          await client.query('SELECT count(*)::int AS c FROM festi_event_tasks WHERE event_id = $1', [
+            eventA,
+          ])
+        ).rows[0].c;
+        assertCheck(
+          'host_tasks_owner_crud',
+          Boolean(taskId) && updTask.rows[0]?.status === 'done' && readA === 1,
+        );
+
+        await client.query(`SELECT set_config('app.current_user_id', $1, true)`, [userB]);
+        const readB = (await client.query('SELECT count(*)::int AS c FROM festi_event_tasks')).rows[0]
+          .c;
+        let taskCrossInsertBlocked = false;
+        await client.query('SAVEPOINT sp_task_cross');
+        try {
+          await client.query(
+            `INSERT INTO festi_event_tasks (event_id, owner_user_id, title, category)
+             VALUES ($1, $2, 'Intrusão', 'Geral')`,
+            [eventA, userA],
+          );
+        } catch (err) {
+          taskCrossInsertBlocked = err.code === '42501';
+          await client.query('ROLLBACK TO SAVEPOINT sp_task_cross');
+        }
+        await client.query('RELEASE SAVEPOINT sp_task_cross');
+        assertCheck(
+          'host_tasks_cross_user_isolated',
+          readB === 0 && taskCrossInsertBlocked,
+          `readB=${readB},crossBlocked=${taskCrossInsertBlocked}`,
+        );
+      }
     }
   } finally {
     await client.query('ROLLBACK');
