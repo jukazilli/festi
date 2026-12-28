@@ -9,7 +9,7 @@ interface Props {
   description: string;
   noindex?: boolean;
   canonicalPath?: string;
-  activeNav?: 'home' | 'calc' | 'planner' | 'saved' | 'events' | 'wedding' | 'blog';
+  activeNav?: 'home' | 'calc' | 'planner' | 'saved' | 'events' | 'blog';
   showNotice?: boolean;
   noticeText?: string;
   feedbackToolId?: FestiRatingToolId;
@@ -36,9 +36,7 @@ const resolvedFeedbackTool: FestiRatingToolId =
       ? 'planejador'
       : activeNav === 'events'
         ? 'eventos'
-        : activeNav === 'wedding'
-          ? 'casamento'
-          : 'geral');
+        : 'geral');
 
 const canonicalUrl = new URL(
   canonicalPath ?? Astro.url.pathname,
@@ -104,13 +102,6 @@ const canonicalUrl = new URL(
           >
             Calculadora
           </a>
-          <a
-            class="nav-link"
-            href="/casamento"
-            aria-current={activeNav === 'wedding' ? 'page' : undefined}
-          >
-            Casamento
-          </a>
           <a class="nav-link" href="/blog" aria-current={activeNav === 'blog' ? 'page' : undefined}>
             Blog
           </a>
@@ -145,9 +136,6 @@ const canonicalUrl = new URL(
               >Calculadora de festa</a
             >
             <a href="/lista-de-compras-e-orcamento">Lista de compras direta</a>
-            <a href="/casamento" aria-current={activeNav === 'wedding' ? 'page' : undefined}
-              >Planejador de casamentos</a
-            >
             <a href="/blog" aria-current={activeNav === 'blog' ? 'page' : undefined}>Blog</a>
             <HeaderAuthSlot client:load activeNav={activeNav} variant="mobile" />
           </div>
@@ -173,7 +161,6 @@ const canonicalUrl = new URL(
           <a href="/calculadora-de-festa">Calculadora</a>
           <a href="/eventos?novo=1">Planejador</a>
           <a href="/eventos">Meus eventos</a>
-          <a href="/casamento">Casamento</a>
           <a href="/blog">Guia de planejamento</a>
         </div>
       </div>

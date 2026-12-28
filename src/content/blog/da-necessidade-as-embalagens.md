@@ -6,9 +6,16 @@ publishedAt: '2026-12-27'
 updatedAt: '2026-12-27'
 author: 'Equipe Editorial Festi'
 readingMinutes: 4
+coverImage: '/images/blog/embalagens-compras.webp'
+coverAlt: 'Caixas kraft organizadas, garrafas de vidro, sacolas reutilizáveis e caderno de planejamento em bancada clara'
 sources:
   - label: 'Manual de Buffet Saudável e Sustentável (PBH), pp. 101–102'
     url: 'https://prefeitura.pbh.gov.br/sites/default/files/estrutura-de-governo/smasac/2018/documentos/manual_buffet_saudavel_e_sustentavel.pdf#page=101'
+faqItems:
+  - question: 'Como converter a necessidade de itens em pacotes comerciais?'
+    answer: 'Subtraia primeiro o estoque prévio e as encomendas já fechadas. Só então divida o saldo restante pelo tamanho da embalagem, arredondando para cima.'
+  - question: 'Quando uma encomenda chega, devo lançar como estoque?'
+    answer: 'Não. Atualize o status da mesma encomenda para recebida; lançar novamente como estoque duplicaria a cobertura.'
 ctaLabel: 'Montar lista de compras'
 ctaHref: '/lista-de-compras-e-orcamento'
 ---

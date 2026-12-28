@@ -5,6 +5,26 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 const posts = (await getCollection('blog'))
   .sort((a, b) => b.data.publishedAt.localeCompare(a.data.publishedAt))
   .slice(0, 3);
+
+function formatEditorialDate(iso: string): string {
+  const [y = '', m = '', d = ''] = iso.split('-');
+  const months = [
+    'jan.',
+    'fev.',
+    'mar.',
+    'abr.',
+    'mai.',
+    'jun.',
+    'jul.',
+    'ago.',
+    'set.',
+    'out.',
+    'nov.',
+    'dez.',
+  ];
+  const monthLabel = months[Number(m) - 1] ?? m;
+  return `${d} de ${monthLabel} de ${y}`;
+}
 ---
 
 <BaseLayout
@@ -83,7 +103,7 @@ const posts = (await getCollection('blog'))
           <span class="module-card__foot">Calcular agora</span>
         </a>
 
-        <a class="module-card module-card--interactive" href="/casamento">
+        <a class="module-card module-card--interactive" href="/eventos">
           <span class="module-card__icon" aria-hidden="true">
             <svg
               width="24"
@@ -95,14 +115,26 @@ const posts = (await getCollection('blog'))
               stroke-linecap="round"
               stroke-linejoin="round"
             >
-              <path
-                d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"
-              ></path>
+              <rect width="5" height="5" x="3" y="3" rx="1"></rect>
+              <rect width="5" height="5" x="16" y="3" rx="1"></rect>
+              <rect width="5" height="5" x="3" y="16" rx="1"></rect>
+              <path d="M21 16h-3a2 2 0 0 0-2 2v3"></path>
+              <path d="M21 21v.01"></path>
+              <path d="M12 7v3a2 2 0 0 1-2 2H7"></path>
+              <path d="M3 12h.01"></path>
+              <path d="M12 3h.01"></path>
+              <path d="M12 16v.01"></path>
+              <path d="M16 12h1"></path>
+              <path d="M21 12v.01"></path>
+              <path d="M12 21v-1"></path>
             </svg>
           </span>
-          <h3>Planejador de casamentos</h3>
-          <p>Cerimônia, recepção, fornecedores informativos e checklist dedicado.</p>
-          <span class="module-card__foot">Planejar casamento</span>
+          <h3>Recepção com QR Code</h3>
+          <p>
+            Valide entradas com QR individual por convidado, check-in seguro sem duplicidade e link
+            para equipe.
+          </p>
+          <span class="module-card__foot">Configurar recepção</span>
         </a>
 
         <a class="module-card module-card--interactive" href="/eventos">
@@ -237,18 +269,33 @@ const posts = (await getCollection('blog'))
         <h2 id="guias-titulo">Guias de planejamento</h2>
         <a class="link-btn" href="/blog">Ver todos</a>
       </div>
-      <div class="blog-grid">
+      <div class="ed-home-grid">
         {
           posts.map((post) => (
-            <a class="blog-card" href={`/blog/${post.id}`}>
-              <span class="pill pill--lav" style="align-self: flex-start;">
-                {post.data.category}
-              </span>
-              <h3>{post.data.title}</h3>
-              <p>{post.data.description}</p>
-              <span class="blog-card__meta">{post.data.readingMinutes} min de leitura</span>
-              <span class="blog-card__cta">Ler guia</span>
-            </a>
+            <article>
+              <a class="ed-card" href={`/blog/${post.id}`}>
+                <span class="ed-card__media">
+                  <img
+                    class="ed-card__img"
+                    src={post.data.coverImage}
+                    alt={post.data.coverAlt}
+                    width="1200"
+                    height="675"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </span>
+                <span class="ed-card__body">
+                  <span class="ed-card__kicker">{post.data.category}</span>
+                  <h3 class="ed-card__title">{post.data.title}</h3>
+                  <span class="ed-card__summary">{post.data.description}</span>
+                  <span class="ed-card__meta">
+                    {formatEditorialDate(post.data.publishedAt)} · {post.data.readingMinutes} min de
+                    leitura
+                  </span>
+                </span>
+              </a>
+            </article>
           ))
         }
       </div>

@@ -4,7 +4,6 @@ import {
   Calendar,
   CheckSquare,
   Gift,
-  Heart,
   Mail,
   QrCode,
   ShoppingBasket,
@@ -46,7 +45,6 @@ const EVENT_TYPES: readonly EventType[] = [
   'Chá de bebê',
   'Confraternização',
   'Churrasco',
-  'Casamento',
   'Outro',
 ];
 
@@ -736,20 +734,6 @@ export function EventsApp() {
               {selectedEvent.accessControlEnabled ? 'Iniciar recepção' : 'Configurar acesso'}
             </span>
           </a>
-
-          {selectedEvent.kind === 'wedding' && (
-            <a
-              className="r9-hub-card"
-              href={`/casamento?eventId=${encodeURIComponent(selectedEvent.id)}`}
-            >
-              <span className="r9-hub-card__icon" aria-hidden="true">
-                <Heart size={22} />
-              </span>
-              <h3>Planejador de casamento</h3>
-              <p className="small">Checklist completo, cerimônia, recepção e fornecedores.</p>
-              <span className="r9-hub-card__meta">Abrir casamento</span>
-            </a>
-          )}
         </div>
 
         {toast && (

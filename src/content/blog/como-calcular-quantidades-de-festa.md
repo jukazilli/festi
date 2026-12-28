@@ -6,11 +6,20 @@ publishedAt: '2026-12-27'
 updatedAt: '2026-12-27'
 author: 'Equipe Editorial Festi'
 readingMinutes: 5
+coverImage: '/images/blog/quantidades-festa.webp'
+coverAlt: 'Mesa iluminada com coxinhas douradas, brigadeiros em forminhas neutras e jarras de suco natural'
 sources:
   - label: 'Manual de Eventos do Senado Federal, p. 191–193'
     url: 'https://www12.senado.leg.br/manualdecomunicacao/manual-de-eventos#page=192'
   - label: 'Manual de Buffet Saudável e Sustentável (PBH), pp. 101–102'
     url: 'https://prefeitura.pbh.gov.br/sites/default/files/estrutura-de-governo/smasac/2018/documentos/manual_buffet_saudavel_e_sustentavel.pdf#page=101'
+faqItems:
+  - question: 'Quantos salgados por pessoa devo considerar em uma festa sem refeição principal?'
+    answer: 'Como ponto de partida editável, considere cerca de 16 unidades por adulto e 8 por criança, divididas entre os sabores escolhidos da categoria.'
+  - question: 'Devo multiplicar a quantidade quando adiciono mais sabores?'
+    answer: 'Não. A cota da categoria é distribuída entre os itens selecionados. Por exemplo, com 2 sabores de salgado, cada um recebe metade da cota.'
+  - question: 'Quando aplicar margem de reserva?'
+    answer: 'Apenas uma vez, sobre o cálculo por convidado, se você ainda não inflou manualmente o número de pessoas.'
 ctaLabel: 'Abrir calculadora de festa'
 ctaHref: '/calculadora-de-festa'
 ---

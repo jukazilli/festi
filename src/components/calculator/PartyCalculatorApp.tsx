@@ -33,7 +33,6 @@ const EVENT_TYPES: readonly EventType[] = [
   'Chá de bebê',
   'Confraternização',
   'Churrasco',
-  'Casamento',
   'Outro',
 ];
 

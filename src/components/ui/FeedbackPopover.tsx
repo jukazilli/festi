@@ -6,8 +6,7 @@ import {
   type RatingSummary,
 } from '../../infrastructure/apiClient';
 
-export type FestiRatingToolId =
-  'calculadora' | 'planejador' | 'eventos' | 'casamento' | 'convites' | 'geral';
+export type FestiRatingToolId = 'calculadora' | 'planejador' | 'eventos' | 'convites' | 'geral';
 
 export interface FeedbackPopoverProps {
   readonly toolId: FestiRatingToolId;

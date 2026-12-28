@@ -28,8 +28,7 @@
       "/recepcao/*",
       "/presentes",
       "/presentes/*",
-      "/casamento",
-      "/casamento/*",
+      "/media/*",
       "/api/*",
       "/planejamento",
       "/planejamento/*",
@@ -53,6 +52,10 @@
     {
       "binding": "ACCOUNT_SERVICE",
       "service": "satortenet-account"
+    },
+    {
+      "binding": "PAINEL_SERVICE",
+      "service": "satortenet-painel"
     }
   ],
   "vars": {
@@ -76,6 +79,10 @@
         {
           "binding": "ACCOUNT_SERVICE",
           "service": "satortenet-account"
+        },
+        {
+          "binding": "PAINEL_SERVICE",
+          "service": "satortenet-painel"
         }
       ],
       "vars": {

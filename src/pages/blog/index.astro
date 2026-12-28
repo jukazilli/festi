@@ -2,45 +2,291 @@
 import { getCollection } from 'astro:content';
 import BaseLayout from '../../layouts/BaseLayout.astro';
 
-const posts = (await getCollection('blog')).sort((a, b) =>
-  b.data.publishedAt.localeCompare(a.data.publishedAt),
-);
+const posts = (await getCollection('blog')).sort((a, b) => {
+  const dateCmp = b.data.publishedAt.localeCompare(a.data.publishedAt);
+  if (dateCmp !== 0) return dateCmp;
+  return a.id.localeCompare(b.id);
+});
+
+const categories = Array.from(new Set(posts.map((post) => post.data.category)));
+const lead = posts[0] ?? null;
+const secondary = posts.slice(1, 5);
+const extra = posts.slice(5);
+
+function formatEditorialDate(iso: string): string {
+  const [y = '', m = '', d = ''] = iso.split('-');
+  const months = [
+    'jan.',
+    'fev.',
+    'mar.',
+    'abr.',
+    'mai.',
+    'jun.',
+    'jul.',
+    'ago.',
+    'set.',
+    'out.',
+    'nov.',
+    'dez.',
+  ];
+  const monthLabel = months[Number(m) - 1] ?? m;
+  return `${d} de ${monthLabel} de ${y}`;
+}
+
+const jsonLd = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: 'Blog Festi: guias de planejamento, compras e orçamento',
+    description:
+      'Guias práticos e organizados com fontes institucionais brasileiras sobre cálculo de quantidades, compras em embalagens, orçamento, convites e recepção.',
+    url: 'https://festi.satortenet.com/blog',
+    inLanguage: 'pt-BR',
+    publisher: {
+      '@type': 'Organization',
+      name: 'Festi · Satortenet',
+      url: 'https://festi.satortenet.com',
+    },
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Início', item: 'https://festi.satortenet.com/' },
+      { '@type': 'ListItem', position: 2, name: 'Blog', item: 'https://festi.satortenet.com/blog' },
+    ],
+  },
+];
 ---
 
 <BaseLayout
-  title="Guia de Planejamento — Blog Festi"
-  description="Artigos práticos sobre cálculo de quantidades, compras em embalagens comerciais e revisão de orçamento para festas."
+  title="Blog Festi: guias de planejamento, compras e orçamento"
+  description="Artigos práticos com base em fontes institucionais brasileiras sobre cálculo de quantidades, lista de compras, orçamento, convites digitais e recepção com QR Code."
+  canonicalPath="/blog"
   activeNav="blog"
 >
-  <div class="app-shell">
-    <header class="app-head">
-      <div>
-        <h1>Guia de planejamento</h1>
+  <script is:inline type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+
+  <div class="ed-shell">
+    <nav class="ed-cat-bar" aria-label="Categorias do blog">
+      <div class="ed-wrap ed-cat-tabs">
+        <a class="ed-cat-tab ed-cat-tab--active" href="/blog" data-cat-tab="" aria-current="page">
+          Todos
+        </a>
+        {
+          categories.map((cat) => (
+            <a
+              class="ed-cat-tab"
+              href={`/blog?categoria=${encodeURIComponent(cat)}`}
+              data-cat-tab={cat}
+            >
+              {cat}
+            </a>
+          ))
+        }
+      </div>
+    </nav>
+
+    <section class="ed-mast">
+      <div class="ed-wrap">
+        <p class="ed-mast__eyebrow">Editorial Festi</p>
+        <h1 id="ed-mast-title">Guias práticos para planejar festas, compras e orçamento</h1>
         <p>
-          Métodos diretos, premissas transparentes e fontes institucionais para organizar sua festa
-          com mais tranquilidade.
+          Leitura direta e organizada, com premissas editáveis e fontes institucionais brasileiras,
+          para planejar seu evento sem planilhas soltas.
         </p>
       </div>
-      <a class="btn" href="/calculadora-de-festa">Abrir calculadora</a>
-    </header>
+    </section>
 
-    <div class="blog-grid">
-      {
-        posts.map((post) => (
-          <a class="blog-card" href={`/blog/${post.id}`}>
-            <span class="pill pill--lav" style="align-self: flex-start;">
-              {post.data.category}
-            </span>
-            <h2>{post.data.title}</h2>
-            <p>{post.data.description}</p>
-            <span class="blog-card__meta">
-              Atualizado em {post.data.updatedAt.split('-').reverse().join('/')} ·{' '}
-              {post.data.readingMinutes} min
-            </span>
-            <span class="blog-card__cta">Ler artigo</span>
-          </a>
-        ))
-      }
-    </div>
+    <section class="ed-main">
+      <div class="ed-wrap">
+        {
+          lead && (
+            <div id="ed-hero-view" class="ed-bbc-hero">
+              <article data-ed-cat={lead.data.category}>
+                <a class="ed-card" href={`/blog/${lead.id}`}>
+                  <span class="ed-card__media">
+                    <img
+                      class="ed-card__img"
+                      src={lead.data.coverImage}
+                      alt={lead.data.coverAlt}
+                      width="1200"
+                      height="675"
+                      fetchpriority="high"
+                      decoding="async"
+                    />
+                  </span>
+                  <span class="ed-card__body">
+                    <span class="ed-card__kicker">{lead.data.category}</span>
+                    <h2 class="ed-card__title ed-card__title--lead">{lead.data.title}</h2>
+                    <span class="ed-card__summary">{lead.data.description}</span>
+                    <span class="ed-card__meta">
+                      {formatEditorialDate(lead.data.publishedAt)} · {lead.data.readingMinutes} min
+                      de leitura
+                    </span>
+                  </span>
+                </a>
+              </article>
+
+              {secondary.length > 0 && (
+                <div class="ed-bbc-subgrid">
+                  {secondary.map((post) => (
+                    <article data-ed-cat={post.data.category}>
+                      <a class="ed-card" href={`/blog/${post.id}`}>
+                        <span class="ed-card__media">
+                          <img
+                            class="ed-card__img"
+                            src={post.data.coverImage}
+                            alt={post.data.coverAlt}
+                            width="1200"
+                            height="675"
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        </span>
+                        <span class="ed-card__body">
+                          <span class="ed-card__kicker">{post.data.category}</span>
+                          <h2 class="ed-card__title">{post.data.title}</h2>
+                          <span class="ed-card__meta">
+                            {formatEditorialDate(post.data.publishedAt)} ·{' '}
+                            {post.data.readingMinutes} min de leitura
+                          </span>
+                        </span>
+                      </a>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+          )
+        }
+
+        <div id="ed-filtered-view" class="ed-feed-grid" hidden></div>
+
+        {
+          extra.length > 0 && (
+            <section id="ed-extra-feed" class="ed-feed" aria-labelledby="mais-guias-titulo">
+              <h2 id="mais-guias-titulo">Mais guias publicados</h2>
+              <div class="ed-feed-grid">
+                {extra.map((post) => (
+                  <article data-ed-cat={post.data.category}>
+                    <a class="ed-card" href={`/blog/${post.id}`}>
+                      <span class="ed-card__media">
+                        <img
+                          class="ed-card__img"
+                          src={post.data.coverImage}
+                          alt={post.data.coverAlt}
+                          width="1200"
+                          height="675"
+                          loading="lazy"
+                          decoding="async"
+                        />
+                      </span>
+                      <span class="ed-card__body">
+                        <span class="ed-card__kicker">{post.data.category}</span>
+                        <h3 class="ed-card__title">{post.data.title}</h3>
+                        <span class="ed-card__summary">{post.data.description}</span>
+                        <span class="ed-card__meta">
+                          {formatEditorialDate(post.data.publishedAt)} · {post.data.readingMinutes}{' '}
+                          min de leitura
+                        </span>
+                      </span>
+                    </a>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )
+        }
+
+        <div class="ed-cta-band">
+          <div>
+            <h2>Planeje sua festa do cálculo ao grande dia</h2>
+            <p>
+              Calcule quantidades sem cadastro, converta tudo em embalagens reais, envie convite
+              digital e acompanhe confirmações em um único lugar gratuito.
+            </p>
+          </div>
+          <div class="ed-cta-band__actions">
+            <a class="ed-btn ed-btn--accent" href="/eventos?novo=1">Abrir planejador</a>
+            <a class="ed-btn ed-btn--secondary" href="/calculadora-de-festa">Calcular quantidades</a
+            >
+          </div>
+        </div>
+      </div>
+    </section>
   </div>
+
+  <script is:inline>
+    (function () {
+      const heroView = document.getElementById('ed-hero-view');
+      const filteredView = document.getElementById('ed-filtered-view');
+      const extraFeed = document.getElementById('ed-extra-feed');
+      const mastTitle = document.getElementById('ed-mast-title');
+      const defaultTitle = mastTitle ? mastTitle.textContent : '';
+      const tabs = Array.from(document.querySelectorAll('[data-cat-tab]'));
+      const allArticles = Array.from(document.querySelectorAll('[data-ed-cat]'));
+
+      function applyCategory(cat, pushUrl) {
+        const normalized = (cat || '').trim().toLowerCase();
+        tabs.forEach((tab) => {
+          const tabCat = (tab.getAttribute('data-cat-tab') || '').trim().toLowerCase();
+          const active = tabCat === normalized;
+          tab.classList.toggle('ed-cat-tab--active', active);
+          if (active) tab.setAttribute('aria-current', 'page');
+          else tab.removeAttribute('aria-current');
+        });
+
+        if (pushUrl) {
+          const nextUrl = cat ? `/blog?categoria=${encodeURIComponent(cat)}` : '/blog';
+          window.history.replaceState(null, '', nextUrl);
+        }
+
+        if (!normalized) {
+          if (heroView) heroView.hidden = false;
+          if (extraFeed) extraFeed.hidden = false;
+          if (filteredView) {
+            filteredView.hidden = true;
+            filteredView.innerHTML = '';
+          }
+          if (mastTitle && defaultTitle) mastTitle.textContent = defaultTitle;
+          return;
+        }
+
+        if (heroView) heroView.hidden = true;
+        if (extraFeed) extraFeed.hidden = true;
+        if (filteredView) {
+          filteredView.innerHTML = '';
+          const matched = allArticles.filter(
+            (el) => (el.getAttribute('data-ed-cat') || '').trim().toLowerCase() === normalized,
+          );
+          if (matched.length === 0) {
+            const box = document.createElement('div');
+            box.className = 'ed-empty-box';
+            box.innerHTML =
+              '<h2>Nenhum guia nesta categoria ainda</h2><p>Veja todos os artigos publicados no editorial do Festi.</p>';
+            filteredView.appendChild(box);
+          } else {
+            matched.forEach((el) => {
+              filteredView.appendChild(el.cloneNode(true));
+            });
+          }
+          filteredView.hidden = false;
+        }
+        if (mastTitle) {
+          mastTitle.textContent = `${cat}: guias práticos`;
+        }
+      }
+
+      tabs.forEach((tab) => {
+        tab.addEventListener('click', (e) => {
+          e.preventDefault();
+          applyCategory(tab.getAttribute('data-cat-tab') || '', true);
+        });
+      });
+
+      const initialCat = new URLSearchParams(window.location.search).get('categoria') || '';
+      if (initialCat) applyCategory(initialCat, false);
+    })();
+  </script>
 </BaseLayout>

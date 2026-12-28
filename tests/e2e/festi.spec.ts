@@ -987,81 +987,36 @@ test.describe('Festi — Fatia 3 (Convites R08, RSVP público sem login, Convida
 });
 
 test.describe('Festi — Fatia 4 e Fatia 5 (Recepção QR, Presentes, Casamento e Home completa)', () => {
-  test('home tem todos os 6 cards R08 ativos sem badges de etapa futura', async ({ page }) => {
+  test('home tem todos os 6 cards R08 ativos sem link de casamento e com capas editoriais no blog', async ({
+    page,
+  }) => {
     await page.goto('/');
     await expect(page.locator('.module-card--planned')).toHaveCount(0);
-    await expect(page.getByRole('link', { name: /Planejador de casamentos/ })).toHaveAttribute(
-      'href',
-      '/casamento',
-    );
+    await expect(
+      page.locator('.r8-tools').getByRole('link', { name: /Recepção com QR Code/ }),
+    ).toHaveAttribute('href', '/eventos');
+    await expect(page.locator('a[href="/casamento"]')).toHaveCount(0);
     await expect(page.getByRole('link', { name: /Lista de presentes/ })).toHaveAttribute(
       'href',
       '/eventos',
     );
+    await expect(page.locator('.ed-home-grid .ed-card__img')).toHaveCount(3);
   });
 
-  test('fluxo /casamento (gate de login + wizard 3 etapas -> dashboard -> checklist e fornecedor) + a11y + responsividade', async ({
+  test('blog editorial estilo BBC: abas de categoria, grade 1+2x2, artigo com índice, FAQ e a11y', async ({
     page,
   }) => {
-    await page.route('**/api/v1/auth/me', (r) =>
-      r.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ authenticated: false, ssoConfigured: true, user: null }),
-      }),
-    );
+    await page.goto('/blog');
+    await expect(page.getByRole('heading', { level: 1 })).toContainText('Guias práticos');
+    await expect(page.locator('.ed-cat-bar .ed-cat-tab')).toHaveCount(6);
+    await expect(page.locator('#ed-hero-view .ed-card')).toHaveCount(5);
+    await expect(page.locator('#ed-hero-view .ed-card__img')).toHaveCount(5);
 
-    await page.goto('/casamento');
-    await expect(page.getByRole('link', { name: 'Entrar com conta Satortenet' })).toBeVisible();
-
-    await page.route('**/api/v1/auth/me', (r) =>
-      r.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          authenticated: true,
-          ssoConfigured: true,
-          user: {
-            id: '11111111-1111-4111-8111-111111111111',
-            email: 'ana@example.com',
-            displayName: 'Ana',
-            emailVerified: true,
-          },
-        }),
-      }),
-    );
-    await page.route('**/api/v1/events', (r) =>
-      r.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ events: [] }),
-      }),
-    );
-    await page.reload();
-    await page.getByLabel('Nome do casal ou evento').fill('Ana e Gabriel');
-    await page.getByLabel('Estimativa de convidados').fill('120');
-    await page.getByLabel('Orçamento previsto (R$)').fill('35000');
-    await page.getByRole('button', { name: 'Continuar' }).click();
-
-    await page.getByLabel('Local da cerimônia').fill('Capela Jardim');
-    await page.getByLabel('Local da recepção').fill('Salão Lilás');
-    await page.getByRole('button', { name: 'Continuar' }).click();
-
-    await page.getByRole('button', { name: 'Abrir painel do casamento' }).click();
-    await expect(page.getByRole('heading', { level: 1, name: 'Ana e Gabriel' })).toBeVisible();
-    await page.getByLabel('Definir local da cerimônia').check();
-    await expect(page.getByText('1/12')).toBeVisible();
-
-    await page.getByLabel('Nome', { exact: true }).fill('Buffet Alegria');
-    await page.getByLabel('Serviço', { exact: true }).fill('Buffet');
-    await page.getByRole('button', { name: 'Adicionar fornecedor' }).click();
-    await expect(page.getByText('Buffet Alegria')).toBeVisible();
-
-    const axeRes = await new AxeBuilder({ page })
+    const blogAxe = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
       .analyze();
     expect(
-      axeRes.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'),
+      blogAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'),
     ).toEqual([]);
 
     for (const vp of VIEWPORTS) {
@@ -1069,8 +1024,27 @@ test.describe('Festi — Fatia 4 e Fatia 5 (Recepção QR, Presentes, Casamento 
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
       );
-      expect(overflow, `Overflow em /casamento (${vp.name})`).toBeLessThanOrEqual(1);
+      expect(overflow, `Overflow em /blog (${vp.name})`).toBeLessThanOrEqual(1);
     }
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.locator('.ed-cat-bar').getByRole('link', { name: 'Convites' }).click();
+    await expect(page).toHaveURL(/categoria=Convites/);
+    await expect(page.locator('#ed-filtered-view .ed-card')).toHaveCount(1);
+
+    await page.locator('#ed-filtered-view .ed-card').first().click();
+    await page.waitForURL('**/blog/convite-digital-rsvp-e-prazo-de-confirmacao');
+    await expect(page.locator('.ed-cover-img')).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Neste artigo' })).toBeVisible();
+    await expect(page.locator('.ed-faq__item')).toHaveCount(3);
+    await expect(page.locator('.ed-related-grid .ed-card')).toHaveCount(3);
+
+    const artAxe = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(
+      artAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'),
+    ).toEqual([]);
   });
 
   test('fluxo /presentes (reserva anônima + recibo privado #r= + cancelamento) + a11y', async ({

@@ -4,8 +4,7 @@ export type InputUnit = 'un' | 'cento' | 'g' | 'kg' | 'mL' | 'L';
 
 export type ServiceMode = 'no_main_meal' | 'with_hot_dish' | 'with_full_meal';
 
-export type EventType =
-  'Aniversário' | 'Chá de bebê' | 'Confraternização' | 'Churrasco' | 'Casamento' | 'Outro';
+export type EventType = 'Aniversário' | 'Chá de bebê' | 'Confraternização' | 'Churrasco' | 'Outro';
 
 export type PremiseMode = 'per_guest' | 'manual_total';
 

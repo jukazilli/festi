@@ -54,7 +54,7 @@ export function InviteEditorPanel({
   const [eventDate, setEventDate] = useState(event.eventDate ?? '');
   const [rsvpDeadline, setRsvpDeadline] = useState(event.rsvpDeadline ?? '');
   const [rsvpClosed, setRsvpClosed] = useState(false);
-  const [theme, setTheme] = useState<InviteTheme>(event.kind === 'wedding' ? 'romance' : 'party');
+  const [theme, setTheme] = useState<InviteTheme>('party');
   const [maxGuests, setMaxGuests] = useState('6');
 
   useEffect(() => {

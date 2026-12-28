@@ -6,6 +6,7 @@ import {
   handleSsoLogin,
   type AuthEnv,
 } from './auth';
+import { handleBlogRequest, type EditorialBlogEnv } from './blog';
 import { checkDbHealth, type DbEnv } from './db';
 import { handleEventsRequest } from './events';
 import { handleHostGiftsRequest, handlePublicGiftsRequest } from './gifts';
@@ -16,13 +17,12 @@ import {
 } from './invites';
 import { handleHostTasksRequest } from './tasks';
 import { handleGetRatings, handlePostRating } from './ratings';
-import { handleWeddingRequest } from './wedding';
 
 export interface AssetsBinding {
   fetch(input: Request | URL | string): Promise<Response>;
 }
 
-export interface FestiEnv extends AuthEnv, DbEnv {
+export interface FestiEnv extends AuthEnv, DbEnv, EditorialBlogEnv {
   readonly ASSETS: AssetsBinding;
   readonly PRODUCT_ID?: string;
   readonly ENV_NAME?: string;
@@ -156,9 +156,6 @@ export default {
       const giftsResponse = await handleHostGiftsRequest(request, url, env, jsonResponse);
       if (giftsResponse) return giftsResponse;
 
-      const weddingResponse = await handleWeddingRequest(request, url, env, jsonResponse);
-      if (weddingResponse) return weddingResponse;
-
       const tasksResponse = await handleHostTasksRequest(request, url, env, jsonResponse);
       if (tasksResponse) return tasksResponse;
 
@@ -188,6 +185,14 @@ export default {
           Location: '/eventos',
         },
       });
+    }
+
+    if (pathname.startsWith('/blog') || pathname.startsWith('/media/')) {
+      const blogResponse = await handleBlogRequest(request, env, url);
+      if (blogResponse) return blogResponse;
+      if (pathname === '/blog/rss.xml') {
+        return new Response(null, { status: 302, headers: { Location: '/blog/feed.xml' } });
+      }
     }
 
     const assetResponse = await env.ASSETS.fetch(request);

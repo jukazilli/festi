@@ -9,7 +9,7 @@ import {
 
 describe('worker/ratings (ADR R40 Satortenet)', () => {
   it('aceita apenas IDs canônicos de ferramenta do Festi', () => {
-    for (const id of ['calculadora', 'planejador', 'eventos', 'casamento', 'convites', 'geral']) {
+    for (const id of ['calculadora', 'planejador', 'eventos', 'convites', 'geral']) {
       expect(ALLOWED_FESTI_RATING_TOOLS.has(id)).toBe(true);
       expect(isValidFestiRatingToolId(id)).toBe(true);
     }

@@ -35,14 +35,6 @@ const BY_EVENT_TYPE: Readonly<Record<string, readonly StarterTaskTemplate[]>> = 
     { title: 'Alinhar playlist, som e iluminação', category: 'Dia da festa' },
     { title: 'Organizar recepção e pontos de apoio', category: 'Local e data' },
   ],
-  Casamento: [
-    { title: 'Confirmar cronograma da cerimônia e recepção', category: 'Local e data' },
-    { title: 'Alinhar fornecedores e contatos do dia', category: 'Geral' },
-    { title: 'Enviar convite digital e acompanhar RSVP', category: 'Convites' },
-    { title: 'Publicar lista de presentes', category: 'Convites' },
-    { title: 'Definir recepção e validação de convidados', category: 'Dia da festa' },
-    { title: 'Revisar cardápio final com buffet', category: 'Cardápio e compras' },
-  ],
 };
 
 export function getStarterTasksForEventType(eventType: string): readonly StarterTaskTemplate[] {

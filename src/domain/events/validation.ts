@@ -7,7 +7,6 @@ const VALID_EVENT_TYPES = new Set<EventType>([
   'Chá de bebê',
   'Confraternização',
   'Churrasco',
-  'Casamento',
   'Outro',
 ]);
 const VALID_EVENT_KINDS = new Set<EventKind>(['party', 'wedding']);

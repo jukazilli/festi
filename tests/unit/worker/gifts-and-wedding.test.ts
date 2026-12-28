@@ -195,7 +195,7 @@ function makeEnv() {
   return env;
 }
 
-describe('Worker API de Presentes e Casamento (Fatia 5)', () => {
+describe('Worker API de Presentes', () => {
   it('bloqueia URL insegura, previne reserva dupla da última unidade e libera no cancelamento', async () => {
     const env = makeEnv();
 
@@ -277,51 +277,5 @@ describe('Worker API de Presentes e Casamento (Fatia 5)', () => {
       env,
     );
     expect(cancelRes.status).toBe(200);
-  });
-
-  it('protege casamento contra conflito de versão (409) e IDOR', async () => {
-    const env = makeEnv();
-
-    const idor = await worker.fetch(
-      new Request(`https://festi.satortenet.com/api/v1/events/${EVENT_A}/wedding`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: 'https://festi.satortenet.com',
-          Cookie: `__Host-satortenet_session=${SESS_B}`,
-        },
-        body: JSON.stringify({ ceremonyLocation: 'Igreja' }),
-      }),
-      env,
-    );
-    expect(idor.status).toBe(404);
-
-    const w1 = await worker.fetch(
-      new Request(`https://festi.satortenet.com/api/v1/events/${EVENT_A}/wedding`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: 'https://festi.satortenet.com',
-          Cookie: `__Host-satortenet_session=${SESS_A}`,
-        },
-        body: JSON.stringify({ ceremonyLocation: 'Igreja', expectedVersion: null }),
-      }),
-      env,
-    );
-    expect(w1.status).toBe(200);
-
-    const stale = await worker.fetch(
-      new Request(`https://festi.satortenet.com/api/v1/events/${EVENT_A}/wedding`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Origin: 'https://festi.satortenet.com',
-          Cookie: `__Host-satortenet_session=${SESS_A}`,
-        },
-        body: JSON.stringify({ ceremonyLocation: 'Praia', expectedVersion: 99 }),
-      }),
-      env,
-    );
-    expect(stale.status).toBe(409);
   });
 });

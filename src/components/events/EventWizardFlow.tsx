@@ -24,7 +24,6 @@ const EVENT_TYPES: readonly EventType[] = [
   'Chá de bebê',
   'Confraternização',
   'Churrasco',
-  'Casamento',
   'Outro',
 ];
 
@@ -113,7 +112,7 @@ export function EventWizardFlow({
     }
 
     const validation = validateCreateEventInput({
-      kind: eventType === 'Casamento' ? 'wedding' : 'party',
+      kind: 'party',
       title,
       eventType,
       eventDate: eventDate || null,

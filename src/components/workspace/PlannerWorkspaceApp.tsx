@@ -295,7 +295,7 @@ export function PlannerWorkspaceApp({
 
     if (!targetEventId) {
       const createRes = await createRemoteEvent({
-        kind: plan.eventType === 'Casamento' ? 'wedding' : 'party',
+        kind: 'party',
         title: plan.title.trim() || 'Minha festa',
         eventType: plan.eventType,
         eventDate: plan.eventDate,

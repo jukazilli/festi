@@ -4,7 +4,6 @@ export const ALLOWED_FESTI_RATING_TOOLS = new Set([
   'calculadora',
   'planejador',
   'eventos',
-  'casamento',
   'convites',
   'geral',
 ]);

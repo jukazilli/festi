@@ -5,12 +5,7 @@ import type { AuthUser } from '../../domain/events/types';
 
 const ACCOUNT_URL = 'https://account.satortenet.com';
 
-const PRIVATE_REDIRECT_ON_LOGOUT = [
-  '/eventos',
-  '/planejamento',
-  '/lista-de-compras-e-orcamento',
-  '/casamento',
-];
+const PRIVATE_REDIRECT_ON_LOGOUT = ['/eventos', '/planejamento', '/lista-de-compras-e-orcamento'];
 
 export interface HeaderAuthSlotProps {
   readonly activeNav?: string | undefined;

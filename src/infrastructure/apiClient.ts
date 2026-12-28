@@ -38,7 +38,6 @@ import type {
   HostTaskSummary,
   UpdateHostTaskInput,
 } from '../domain/tasks/types';
-import type { WeddingPlanData } from '../domain/wedding/types';
 
 export interface AuthMeResponse {
   readonly authenticated: boolean;
@@ -515,34 +514,7 @@ export function cancelPublicGiftReservation(
   });
 }
 
-export function getHostWedding(eventId: string): Promise<
-  ApiResult<{
-    wedding: WeddingPlanData | null;
-    eventDefaults: { readonly title: string; readonly eventDate: string | null };
-  }>
-> {
-  return apiRequest(`/api/v1/events/${encodeURIComponent(eventId)}/wedding`);
-}
-
-export function saveHostWedding(
-  eventId: string,
-  input: {
-    readonly ceremonyLocation: string;
-    readonly receptionLocation: string;
-    readonly estimatedGuests: number | null;
-    readonly budgetCents: number | null;
-    readonly tasks: WeddingPlanData['tasks'];
-    readonly vendors: WeddingPlanData['vendors'];
-    readonly expectedVersion: number | null;
-  },
-): Promise<ApiResult<{ ok: true; version: number }>> {
-  return apiRequest(`/api/v1/events/${encodeURIComponent(eventId)}/wedding`, {
-    method: 'PUT',
-    body: JSON.stringify(input),
-  });
-}
-
-// R09: Participações do convidado ("Meus eventos -> Participei")
+// Participações do convidado ("Meus eventos -> Participei")
 export function listUserParticipations(): Promise<
   ApiResult<{ participations: readonly UserParticipation[] }>
 > {
