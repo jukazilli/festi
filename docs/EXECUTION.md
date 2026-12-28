@@ -190,3 +190,23 @@ Sem deploy, sem alteração de DNS, sem banco remoto, sem modificação em `juka
 ### Próxima fase
 - **Ondas R10 UI/UX** (alinhamento ao fluxo limpo estilo `tic.` mantendo header/footer Festi, eliminação de wizard dentro de wizard, correção de barras de rolagem/recorte da prévia de convite e redução de botões simultâneos).
 - Validação manual pelo titular do login SSO real em staging, decisão sobre credenciais Wallet e autorização posterior de produção.
+
+---
+
+## Registro de execução — Ondas R10 UI/UX (27/12/2026)
+
+- Branch: `feat/festi-r10-ux-ui-cleanup` (a partir de `feat/festi-slice-6-tasks-and-release-prep` / `59e7340`).
+- Referência: [R10_UX_UI_BACKLOG.md](design/R10_UX_UI_BACKLOG.md).
+
+### Entregas principais
+- **Shell único estilo `tic.` ([WizardShell.tsx](../src/components/ui/WizardShell.tsx)):** stepper horizontal numerado em faixa limpa logo abaixo do header do Festi e **um único rodapé** (`Voltar` | `Pular esta etapa` opcional | `Continuar`), mantendo header e footer globais e rolando automaticamente ao topo (`window.scrollTo({ top: 0, behavior: 'instant' })`) ao avançar/voltar de etapa.
+- **Fim do "wizard dentro de wizard":** `EventWizardFlow`, `PartyCalculatorApp` (embutido com abas `Escolher itens | Ajustar quantidades`, standalone com `WizardShell`), `PlannerWorkspaceApp` (embutido sem cabeçalho/rodapé duplicados), `InviteEditorPanel` (embutido em tela única 2 colunas com `onRegisterSave`) e wizard de `/casamento` unificados.
+- **Correções de rolagem, recorte e ruído visual:** `overflow-x: clip` + `scrollbar-gutter: stable` em `html`, `.cat-chips` com `flex-wrap: wrap` (sem barra horizontal sob categorias), `scrollbar-width: thin` em listas/modais, chevron SVG restaurado em `.r8-guest-controls select`, `cardOverflow: 0` em `InvitePreviewCard`, ações secundárias de link em `<details className="r10-disclosure">Configurações do link</details>` e cards planos `.r10-option-card` na Etapa 5.
+
+### Evidências verificadas (R10)
+- `pnpm check`: **passou** (Prettier, ESLint 0 erros, `astro check` 91 arquivos 0 erros/warnings/hints, `tsc` app & worker, Vitest **15/15 arquivos & 63/63 testes**, build SSG **16 páginas**).
+- `pnpm test:e2e`: **16/16 testes Playwright + `axe-core` WCAG 2.2 AA PASS** (novo teste R10 confirmando `1` `.r10-wizard-footer`, `0` `.wizard-foot`, `0` `.mod-progress` nas 5 etapas do assistente e `cardOverflow <= 1` na prévia de convite em `1280px` e `390px`).
+- Revisão visual em **9 capturas** desktop (`1280px`) e mobile (`390px`), com re-captura pós-fix de `scrollTo(0)` nas Etapas 4 e 5.
+- Auditoria `:hover`: `0` seletores fora de `@media (hover: hover) and (pointer: fine)`.
+- `docs/design/prototypes/r08/SHA256SUMS`: **11/11 OK** (`0` diff em `r08/`).
+- Staging Worker (`festi-staging`, versão `400bc29f-eb72-4c16-b29a-1be18bd22b7c`) publicado e validado ao vivo.

@@ -18,6 +18,7 @@ import {
   loadLocalWeddingDraft,
   saveLocalWeddingDraft,
 } from '../../infrastructure/weddingDraftStore';
+import { WizardShell } from '../ui/WizardShell';
 
 export function WeddingPlannerApp() {
   const [data, setData] = useState<WeddingPlanData>(() => createEmptyWeddingPlan());
@@ -196,166 +197,164 @@ export function WeddingPlannerApp() {
   }
 
   if (mode === 'wizard') {
+    const stepLabels = ['O casamento', 'Locais', 'Revisão'] as const;
     const titles = ['Como será o casamento?', 'Onde será a celebração?', 'Revise seu planejamento'];
     return (
-      <section className="app-shell app-shell--narrow" aria-label="Planejador de casamentos">
-        <header className="app-head">
-          <div>
-            <span className="pill pill--lav">Planejador dedicado</span>
-            <h1 style={{ fontSize: 'clamp(28px, 4vw, 38px)', marginTop: '8px' }}>
-              Planejador de casamentos
-            </h1>
-            <p>
-              Separado da calculadora simples: checklist, fornecedores e orçamento em um só lugar.
-            </p>
-          </div>
-        </header>
-
-        <div className="card stack">
-          <div
-            className="mod-progress"
-            role="progressbar"
-            aria-label={`Etapa ${step + 1} de 3`}
-            aria-valuemin={1}
-            aria-valuemax={3}
-            aria-valuenow={step + 1}
-          >
-            <span className={step >= 0 ? 'on' : ''} />
-            <span className={step >= 1 ? 'on' : ''} />
-            <span className={step >= 2 ? 'on' : ''} />
-          </div>
-          <small>Etapa {step + 1} de 3</small>
-          <h2>{titles[step]}</h2>
-
-          {error && (
-            <div className="alert alert--error" role="alert">
-              {error}
-            </div>
-          )}
-
-          {step === 0 && (
-            <div className="stack">
-              <div className="field">
-                <label htmlFor="wed-title">Nome do casal ou evento</label>
-                <input
-                  id="wed-title"
-                  type="text"
-                  maxLength={90}
-                  value={data.title}
-                  onChange={(e) => setData({ ...data, title: e.target.value })}
-                  placeholder="Ana e Gabriel"
-                />
-              </div>
-              <div className="form-grid">
-                <div className="field">
-                  <label htmlFor="wed-date">Data (opcional)</label>
-                  <input
-                    id="wed-date"
-                    type="date"
-                    value={data.eventDate ?? ''}
-                    onChange={(e) => setData({ ...data, eventDate: e.target.value || null })}
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor="wed-guests">Estimativa de convidados</label>
-                  <input
-                    id="wed-guests"
-                    type="number"
-                    min={1}
-                    max={10000}
-                    value={data.estimatedGuests ?? ''}
-                    onChange={(e) =>
-                      setData({
-                        ...data,
-                        estimatedGuests: e.target.value ? Number(e.target.value) : null,
-                      })
-                    }
-                  />
-                </div>
-              </div>
-              <div className="field">
-                <label htmlFor="wed-budget">Orçamento previsto (R$)</label>
-                <input
-                  id="wed-budget"
-                  type="text"
-                  inputMode="decimal"
-                  value={budgetInput}
-                  onChange={(e) => setBudgetInput(e.target.value)}
-                  placeholder="Ex: 35000,00"
-                />
-              </div>
-            </div>
-          )}
-
-          {step === 1 && (
-            <div className="stack">
-              <div className="field">
-                <label htmlFor="wed-ceremony">Local da cerimônia</label>
-                <input
-                  id="wed-ceremony"
-                  type="text"
-                  maxLength={160}
-                  value={data.ceremonyLocation}
-                  onChange={(e) => setData({ ...data, ceremonyLocation: e.target.value })}
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="wed-reception">Local da recepção</label>
-                <input
-                  id="wed-reception"
-                  type="text"
-                  maxLength={160}
-                  value={data.receptionLocation}
-                  onChange={(e) => setData({ ...data, receptionLocation: e.target.value })}
-                />
-              </div>
-              <small>Você pode preencher ou alterar os locais depois.</small>
-            </div>
-          )}
-
-          {step === 2 && (
-            <div className="card" style={{ background: '#faf8fd', boxShadow: 'none' }}>
-              <h3 style={{ marginBottom: '10px' }}>{data.title}</h3>
-              <div className="guide-preview__row">
-                <span>Data</span>
-                <strong>{formatEventDatePtBr(data.eventDate)}</strong>
-              </div>
-              <div className="guide-preview__row">
-                <span>Convidados previstos</span>
-                <strong>{data.estimatedGuests ?? 'A definir'}</strong>
-              </div>
-              <div className="guide-preview__row">
-                <span>Orçamento previsto</span>
-                <strong>
-                  {data.budgetCents !== null ? formatBrl(data.budgetCents) : 'A definir'}
-                </strong>
-              </div>
-              <div className="guide-preview__row">
-                <span>Cerimônia</span>
-                <strong>{data.ceremonyLocation || 'A definir'}</strong>
-              </div>
-              <div className="guide-preview__row">
-                <span>Recepção</span>
-                <strong>{data.receptionLocation || 'A definir'}</strong>
-              </div>
-            </div>
-          )}
-
-          <div className="wizard-foot">
+      <WizardShell
+        ariaLabel="Planejador de casamentos"
+        steps={stepLabels}
+        currentStep={step}
+        narrow
+        canJumpToStep={(idx) => idx <= step}
+        onStepClick={(idx) => {
+          if (idx <= step) {
+            setError('');
+            setStep(idx as 0 | 1 | 2);
+          }
+        }}
+        topRightAction={
+          <a className="link-btn" href="/">
+            Início
+          </a>
+        }
+        footerLeft={
+          step > 0 ? (
             <button
               type="button"
               className="btn btn--outline"
-              disabled={step === 0}
               onClick={() => setStep((c) => (c > 0 ? ((c - 1) as 0 | 1 | 2) : 0))}
             >
               Voltar
             </button>
-            <button type="button" className="btn" onClick={handleNextStep}>
-              {step === 2 ? 'Abrir painel do casamento' : 'Continuar'}
-            </button>
-          </div>
+          ) : null
+        }
+        footerRight={
+          <button type="button" className="btn" onClick={handleNextStep}>
+            {step === 2 ? 'Abrir painel do casamento' : 'Continuar'}
+          </button>
+        }
+      >
+        <div className="r10-wizard-heading">
+          <h1>{titles[step]}</h1>
+          <p>
+            Separado da calculadora simples: checklist, fornecedores e orçamento em um só lugar.
+          </p>
         </div>
-      </section>
+
+        {error && (
+          <div className="alert alert--error" role="alert" style={{ marginBottom: '18px' }}>
+            {error}
+          </div>
+        )}
+
+        {step === 0 && (
+          <div className="stack">
+            <div className="field">
+              <label htmlFor="wed-title">Nome do casal ou evento</label>
+              <input
+                id="wed-title"
+                type="text"
+                maxLength={90}
+                value={data.title}
+                onChange={(e) => setData({ ...data, title: e.target.value })}
+                placeholder="Ana e Gabriel"
+              />
+            </div>
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="wed-date">Data (opcional)</label>
+                <input
+                  id="wed-date"
+                  type="date"
+                  value={data.eventDate ?? ''}
+                  onChange={(e) => setData({ ...data, eventDate: e.target.value || null })}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="wed-guests">Estimativa de convidados</label>
+                <input
+                  id="wed-guests"
+                  type="number"
+                  min={1}
+                  max={10000}
+                  value={data.estimatedGuests ?? ''}
+                  onChange={(e) =>
+                    setData({
+                      ...data,
+                      estimatedGuests: e.target.value ? Number(e.target.value) : null,
+                    })
+                  }
+                />
+              </div>
+            </div>
+            <div className="field">
+              <label htmlFor="wed-budget">Orçamento previsto (R$)</label>
+              <input
+                id="wed-budget"
+                type="text"
+                inputMode="decimal"
+                value={budgetInput}
+                onChange={(e) => setBudgetInput(e.target.value)}
+                placeholder="Ex: 35000,00"
+              />
+            </div>
+          </div>
+        )}
+
+        {step === 1 && (
+          <div className="stack">
+            <div className="field">
+              <label htmlFor="wed-ceremony">Local da cerimônia</label>
+              <input
+                id="wed-ceremony"
+                type="text"
+                maxLength={160}
+                value={data.ceremonyLocation}
+                onChange={(e) => setData({ ...data, ceremonyLocation: e.target.value })}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="wed-reception">Local da recepção</label>
+              <input
+                id="wed-reception"
+                type="text"
+                maxLength={160}
+                value={data.receptionLocation}
+                onChange={(e) => setData({ ...data, receptionLocation: e.target.value })}
+              />
+            </div>
+            <small>Você pode preencher ou alterar os locais depois.</small>
+          </div>
+        )}
+
+        {step === 2 && (
+          <div className="card" style={{ background: '#faf8fd', boxShadow: 'none' }}>
+            <h2 style={{ fontSize: '22px', marginBottom: '10px' }}>{data.title}</h2>
+            <div className="guide-preview__row">
+              <span>Data</span>
+              <strong>{formatEventDatePtBr(data.eventDate)}</strong>
+            </div>
+            <div className="guide-preview__row">
+              <span>Convidados previstos</span>
+              <strong>{data.estimatedGuests ?? 'A definir'}</strong>
+            </div>
+            <div className="guide-preview__row">
+              <span>Orçamento previsto</span>
+              <strong>
+                {data.budgetCents !== null ? formatBrl(data.budgetCents) : 'A definir'}
+              </strong>
+            </div>
+            <div className="guide-preview__row">
+              <span>Cerimônia</span>
+              <strong>{data.ceremonyLocation || 'A definir'}</strong>
+            </div>
+            <div className="guide-preview__row">
+              <span>Recepção</span>
+              <strong>{data.receptionLocation || 'A definir'}</strong>
+            </div>
+          </div>
+        )}
+      </WizardShell>
     );
   }
 

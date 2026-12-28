@@ -19,24 +19,26 @@
 4. **Excesso de botões simultâneos na tela:**
    - Reduzir ações primárias/secundárias concorrentes em cada etapa (máximo 1 ação primária clara por tela; ações secundárias raras como `Regenerar link` ou `Encerrar` recolhidas em menu contextual ou seção explícita fora do fluxo principal).
 
-## Ondas propostas para execução após o fechamento funcional
+## Ondas propostas e status de execução
 
-### Onda R10.1 — Arquitetura de navegação estilo `tic.` (Header + Stepper + Rodapé único)
-- Manter header e footer globais do Festi.
-- Extrair o shell único do wizard: **stepper em faixa limpa logo abaixo do header** + **rodapé único de etapa** (`Voltar` à esquerda, `Pular esta etapa` opcional discreto e `Continuar` primário à direita).
-- Quando `PartyCalculatorApp`, `PlannerWorkspaceApp` ou `InviteEditorPanel` rodarem **dentro** do assistente (`embedded`), ocultar seus próprios cabeçalhos/rodapés/steppers internos — eliminando 100% do efeito "wizard dentro de wizard".
-- Remover cards aninhados redundantes (1 nível de superfície sobre o fundo).
+### Onda R10.1 — Arquitetura de navegação estilo `tic.` (Header + Stepper + Rodapé único) — **Concluída (27/12/2026)**
+- Header e footer globais do Festi preservados.
+- Criado `src/components/ui/WizardShell.tsx` com stepper horizontal numerado em linha limpa logo abaixo do header e **um único rodapé** (`Voltar` à esquerda, `Pular esta etapa` opcional discreto e `Continuar` primário à direita), além de `window.scrollTo({ top: 0, behavior: 'instant' })` ao trocar de etapa.
+- `PartyCalculatorApp` (modo embutido com abas `Escolher itens | Ajustar quantidades`), `PlannerWorkspaceApp` (embutido sem cabeçalho/rodapé duplicados) e `InviteEditorPanel` (embutido em tela única 2 colunas, registrado via `onRegisterSave`) eliminam 100% do efeito "wizard dentro de wizard".
+- `EventWizardFlow`, `/calculadora-de-festa` e wizard de `/casamento` padronizados em `WizardShell`.
 
-### Onda R10.2 — Correção de barras de rolagem, recortes e responsividade fina
-- Corrigir recorte horizontal na prévia do convite (`InvitePreviewCard` dentro do grid do editor — `min-width: 0`, `overflow-wrap: anywhere`, largura fluida).
-- Auditar e eliminar `overflow: auto/scroll` desnecessários que criam barras de rolagem duplas ou visíveis de forma errada no desktop (`1280/1440px`) e mobile (`360/390px`).
-- Garantir `overflow-x: clip` apenas onde necessário sem quebrar `position: sticky` nem acessibilidade de zoom 200%.
+### Onda R10.2 — Correção de barras de rolagem, recortes e responsividade fina — **Concluída (27/12/2026)**
+- Movido `overflow-x: clip` de `body` para `html` com `scrollbar-gutter: stable` (fim da barra dupla e do salto lateral entre etapas curtas/longas).
+- `.cat-chips` ajustado para `flex-wrap: wrap` (fim da barra horizontal sob chips de categoria no desktop).
+- `scrollbar-width: thin` em `.catalog-list`, `.r7-entry-list`, `.modal-panel` e `.export-pre`; chevron SVG de `.r8-guest-controls select` restaurado (`background-color`).
+- Corrigido recorte na prévia do convite (`min-width: 0; max-width: 100%` + `.invite-preview-cta` com quebra de linha; `cardOverflow: 0` em `1280px` e `390px`).
 
-### Onda R10.3 — Redução de ruído visual e densidade de botões
-- Auditar `EventsApp`, `InviteEditorPanel`, `PlannerWorkspaceApp`, `ReceptionStaffApp`, `GiftListPanel`, `HostTasksPanel` e `WeddingPlannerApp`:
-  - 1 ação primária por tela/seção.
-  - Ações secundárias/destrutivas (`Regenerar link`, `Encerrar confirmações`, `Excluir`) agrupadas em menu ou seção de configurações fora do caminho crítico.
-  - Padronizar espaçamentos, estados vazios e microcopy curta em pt-BR.
+### Onda R10.3 — Redução de ruído visual e densidade de botões — **Concluída (27/12/2026)**
+- `InviteEditorPanel` (modo standalone): ações secundárias (`Receber confirmações / Encerrar` e `Regenerar link`) recolhidas em `<details className="r10-disclosure">Configurações do link</details>`.
+- `EventWizardFlow` Etapa 5: cards selecionáveis planos `.r10-option-grid` / `.r10-option-card` inspirados no `tic.`.
+- 1 ação primária clara por etapa; rodapé único com `Voltar` / `Pular esta etapa` / `Continuar`.
 
-### Onda R10.4 — Verificação visual final com o titular
-- Captura comparativa antes/depois (1280px, 1440px, 768px, 390px) e aprovação visual do titular antes de avançar para homologação com usuários reais e produção.
+### Onda R10.4 — Verificação visual e automatizada — **Concluída em staging (27/12/2026)**
+- Novo teste E2E R10 garantindo `1` `.r10-wizard-footer`, `0` `.wizard-foot` e `0` `.mod-progress` nas 5 etapas do assistente, `cardOverflow <= 1` na prévia de convite e `0` violações `axe-core` WCAG 2.2 AA (`16/16` E2E PASS).
+- 9 capturas desktop (`1280px`) e mobile (`390px`) inspecionadas visualmente (incluindo confirmação pós-fix de `scrollTo(0)` nas Etapas 4 e 5).
+- Aguarda aprovação visual final do titular em staging antes de eventual merge para `main` e autorização de produção.

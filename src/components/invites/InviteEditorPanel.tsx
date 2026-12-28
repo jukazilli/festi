@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Copy, ExternalLink, RefreshCw } from 'lucide-react';
 import type { FestiEvent } from '../../domain/events';
 import {
@@ -21,7 +21,8 @@ interface InviteEditorPanelProps {
   readonly onUnauthorized: () => void;
   readonly onToast: (msg: string) => void;
   readonly onOpenGuests?: () => void;
-  readonly onSkip?: () => void;
+  readonly embedded?: boolean;
+  readonly onRegisterSave?: (fn: (() => Promise<boolean>) | null) => void;
 }
 
 export function InviteEditorPanel({
@@ -29,7 +30,8 @@ export function InviteEditorPanel({
   onUnauthorized,
   onToast,
   onOpenGuests,
-  onSkip,
+  embedded = false,
+  onRegisterSave,
 }: InviteEditorPanelProps) {
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [loading, setLoading] = useState(true);
@@ -89,57 +91,81 @@ export function InviteEditorPanel({
     };
   }, [event.id, onUnauthorized]);
 
-  async function persistInvite(overrides?: { readonly rsvpClosed?: boolean }): Promise<boolean> {
-    setError('');
-    const limit = Number(maxGuests);
-    if (!title.trim()) {
-      setError('Informe o nome do evento para o convite.');
-      return false;
-    }
-    if (!Number.isInteger(limit) || limit < 1 || limit > 30) {
-      setError('Informe um limite de 1 a 30 pessoas por confirmação.');
-      return false;
-    }
-    if (rsvpDeadline && eventDate && rsvpDeadline > eventDate) {
-      setError('O prazo de confirmação não pode ser depois da data do evento.');
-      return false;
-    }
-    const nextClosed = overrides?.rsvpClosed ?? rsvpClosed;
-    if (!nextClosed && rsvpDeadline && isDeadlineExpired(rsvpDeadline, event.timezone)) {
-      setError(
-        'O prazo de confirmação já encerrou. Altere ou limpe a data limite antes de reabrir.',
-      );
-      return false;
-    }
-
-    setSaving(true);
-    const res = await saveRemoteInvite(event.id, {
-      title: title.trim(),
-      message: message.trim(),
-      location: location.trim(),
-      eventDate: eventDate || null,
-      rsvpDeadline: rsvpDeadline || null,
-      rsvpClosed: nextClosed,
-      theme,
-      maxGuestsPerGroup: limit,
-    });
-    setSaving(false);
-
-    if (!res.ok) {
-      if (res.kind === 'unauthorized') {
-        onUnauthorized();
+  const persistInvite = useCallback(
+    async (overrides?: { readonly rsvpClosed?: boolean }): Promise<boolean> => {
+      setError('');
+      const limit = Number(maxGuests);
+      if (!title.trim()) {
+        setError('Informe o nome do evento para o convite.');
         return false;
       }
-      setError(res.message);
-      return false;
-    }
+      if (!Number.isInteger(limit) || limit < 1 || limit > 30) {
+        setError('Informe um limite de 1 a 30 pessoas por confirmação.');
+        return false;
+      }
+      if (rsvpDeadline && eventDate && rsvpDeadline > eventDate) {
+        setError('O prazo de confirmação não pode ser depois da data do evento.');
+        return false;
+      }
+      const nextClosed = overrides?.rsvpClosed ?? rsvpClosed;
+      if (!nextClosed && rsvpDeadline && isDeadlineExpired(rsvpDeadline, event.timezone)) {
+        setError(
+          'O prazo de confirmação já encerrou. Altere ou limpe a data limite antes de reabrir.',
+        );
+        return false;
+      }
 
-    setInvite(res.value.invite);
-    setSharePath(res.value.sharePath);
-    setRsvpClosed(res.value.invite.rsvpClosed);
-    onToast('Convite salvo com sucesso.');
-    return true;
-  }
+      setSaving(true);
+      const res = await saveRemoteInvite(event.id, {
+        title: title.trim(),
+        message: message.trim(),
+        location: location.trim(),
+        eventDate: eventDate || null,
+        rsvpDeadline: rsvpDeadline || null,
+        rsvpClosed: nextClosed,
+        theme,
+        maxGuestsPerGroup: limit,
+      });
+      setSaving(false);
+
+      if (!res.ok) {
+        if (res.kind === 'unauthorized') {
+          onUnauthorized();
+          return false;
+        }
+        setError(res.message);
+        return false;
+      }
+
+      setInvite(res.value.invite);
+      setSharePath(res.value.sharePath);
+      setRsvpClosed(res.value.invite.rsvpClosed);
+      onToast('Convite salvo com sucesso.');
+      return true;
+    },
+    [
+      event.id,
+      event.timezone,
+      eventDate,
+      location,
+      maxGuests,
+      message,
+      onToast,
+      onUnauthorized,
+      rsvpClosed,
+      rsvpDeadline,
+      theme,
+      title,
+    ],
+  );
+
+  useEffect(() => {
+    if (!embedded || !onRegisterSave) return;
+    onRegisterSave(() => persistInvite());
+    return () => {
+      onRegisterSave(null);
+    };
+  }, [embedded, onRegisterSave, persistInvite]);
 
   async function handleNext() {
     if (step === 0) {
@@ -208,6 +234,162 @@ export function InviteEditorPanel({
 
   const parsedLimit = Number.isInteger(Number(maxGuests)) ? Number(maxGuests) : 6;
   const expired = Boolean(rsvpDeadline && isDeadlineExpired(rsvpDeadline, event.timezone));
+
+  // Modo embutido R10: tela única limpa sem stepper, rodapé ou card duplicado
+  if (embedded) {
+    return (
+      <div className="stack">
+        <div className="r10-wizard-heading" style={{ marginBottom: '4px' }}>
+          <h1>Personalize seu convite digital</h1>
+          <p>Ao clicar em continuar, salvamos seu convite e geramos o link para compartilhar.</p>
+        </div>
+
+        {error && (
+          <div className="alert alert--error" role="alert">
+            {error}
+          </div>
+        )}
+
+        <div className="mod-two">
+          <div className="stack">
+            <div className="field">
+              <label htmlFor="inv-title">Nome do evento</label>
+              <input
+                id="inv-title"
+                type="text"
+                maxLength={120}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="Aniversário da Lia"
+              />
+            </div>
+
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="inv-date">Data do evento</label>
+                <input
+                  id="inv-date"
+                  type="date"
+                  value={eventDate}
+                  onChange={(e) => setEventDate(e.target.value)}
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="inv-deadline">Prazo para confirmar</label>
+                <input
+                  id="inv-deadline"
+                  type="date"
+                  value={rsvpDeadline}
+                  max={eventDate || undefined}
+                  onChange={(e) => setRsvpDeadline(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="form-grid">
+              <div className="field">
+                <label htmlFor="inv-location">Local (opcional)</label>
+                <input
+                  id="inv-location"
+                  type="text"
+                  maxLength={200}
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  placeholder="Salão, casa ou referência"
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="inv-limit">Máximo por confirmação</label>
+                <input
+                  id="inv-limit"
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={maxGuests}
+                  onChange={(e) => setMaxGuests(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="field">
+              <label htmlFor="inv-message">Sua mensagem</label>
+              <textarea
+                id="inv-message"
+                maxLength={600}
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+              />
+            </div>
+
+            <div className="stack" style={{ gap: '8px' }}>
+              <span style={{ fontSize: '14px', fontWeight: 800 }}>Estilo visual</span>
+              <div className="theme-grid">
+                {INVITE_THEMES.map((key) => {
+                  const meta = INVITE_THEME_META[key];
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      className="theme-tile"
+                      aria-pressed={theme === key}
+                      onClick={() => setTheme(key)}
+                    >
+                      <span className={`theme-art theme-${key}`} aria-hidden="true">
+                        {key !== 'photo' ? (
+                          <span className="r9-theme-icon-badge">
+                            <ThemeIcon theme={key} size={22} />
+                          </span>
+                        ) : null}
+                      </span>
+                      <strong>{meta.label}</strong>
+                      <small>{meta.subtitle}</small>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {fullShareUrl && (
+              <div className="r8-share-row">
+                <input
+                  id="invite-share-url"
+                  type="text"
+                  readOnly
+                  aria-label="Link público do convite"
+                  value={fullShareUrl}
+                />
+                <button type="button" className="btn btn--outline btn--sm" onClick={handleCopyLink}>
+                  <Copy size={14} aria-hidden="true" />
+                  Copiar link
+                </button>
+                <a
+                  className="btn btn--outline btn--sm"
+                  href={sharePath ?? '#'}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <ExternalLink size={14} aria-hidden="true" />
+                  Abrir
+                </a>
+              </div>
+            )}
+          </div>
+
+          <div className="mod-preview">
+            <InvitePreviewCard
+              title={title}
+              message={message}
+              location={location}
+              eventDate={eventDate || null}
+              rsvpDeadline={rsvpDeadline || null}
+              theme={theme}
+              maxGuestsPerGroup={parsedLimit}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="stack">
@@ -407,31 +589,47 @@ export function InviteEditorPanel({
                   </button>
                 )}
 
-                <div className="card" style={{ padding: '16px', background: '#faf8fd' }}>
-                  <div className="row-between">
-                    <div>
-                      <strong>Receber confirmações</strong>
-                      <small style={{ display: 'block' }}>
-                        {rsvpClosed
-                          ? 'Encerrado manualmente pelo organizador.'
-                          : expired
-                            ? 'Prazo vencido — estenda ou limpe a data na etapa 1 para reabrir.'
-                            : 'Aberto para novas confirmações.'}
-                      </small>
+                <details className="r10-disclosure">
+                  <summary>Configurações do link</summary>
+                  <div className="r10-disclosure__body">
+                    <div className="row-between">
+                      <div>
+                        <strong>Receber confirmações</strong>
+                        <small style={{ display: 'block' }}>
+                          {rsvpClosed
+                            ? 'Encerrado manualmente pelo organizador.'
+                            : expired
+                              ? 'Prazo vencido — estenda ou limpe a data na etapa 1 para reabrir.'
+                              : 'Aberto para novas confirmações.'}
+                        </small>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn btn--outline btn--sm"
+                        disabled={saving}
+                        onClick={() => persistInvite({ rsvpClosed: !rsvpClosed })}
+                      >
+                        {rsvpClosed ? 'Reabrir' : 'Encerrar'}
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      className="btn btn--outline btn--sm"
-                      disabled={saving}
-                      onClick={() => persistInvite({ rsvpClosed: !rsvpClosed })}
-                    >
-                      {rsvpClosed ? 'Reabrir' : 'Encerrar'}
-                    </button>
+                    {invite && (
+                      <div className="row-between">
+                        <small>Substituir o endereço público e desativar o link atual.</small>
+                        <button
+                          type="button"
+                          className="btn btn--outline btn--sm"
+                          onClick={() => setShowRotateConfirm(true)}
+                        >
+                          <RefreshCw size={14} aria-hidden="true" />
+                          Regenerar link
+                        </button>
+                      </div>
+                    )}
                   </div>
-                </div>
+                </details>
 
-                <div className="actions-row">
-                  {onOpenGuests && (
+                {onOpenGuests && (
+                  <div>
                     <button
                       type="button"
                       className="btn btn--outline btn--sm"
@@ -439,18 +637,8 @@ export function InviteEditorPanel({
                     >
                       Ver lista de convidados
                     </button>
-                  )}
-                  {invite && (
-                    <button
-                      type="button"
-                      className="btn btn--outline btn--sm"
-                      onClick={() => setShowRotateConfirm(true)}
-                    >
-                      <RefreshCw size={14} aria-hidden="true" />
-                      Regenerar link
-                    </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -469,24 +657,17 @@ export function InviteEditorPanel({
         </div>
 
         <div className="wizard-foot" style={{ marginTop: '20px' }}>
-          <div className="actions-row">
-            <button
-              type="button"
-              className="btn btn--outline btn--sm"
-              disabled={step === 0 || saving}
-              onClick={() => {
-                setError('');
-                setStep((cur) => (cur > 0 ? ((cur - 1) as 0 | 1 | 2) : 0));
-              }}
-            >
-              Voltar etapa
-            </button>
-            {onSkip && (
-              <button type="button" className="link-btn" onClick={onSkip}>
-                Pular convite
-              </button>
-            )}
-          </div>
+          <button
+            type="button"
+            className="btn btn--outline btn--sm"
+            disabled={step === 0 || saving}
+            onClick={() => {
+              setError('');
+              setStep((cur) => (cur > 0 ? ((cur - 1) as 0 | 1 | 2) : 0));
+            }}
+          >
+            Voltar etapa
+          </button>
           {step < 2 ? (
             <button type="button" className="btn btn--sm" disabled={saving} onClick={handleNext}>
               {saving ? 'Salvando...' : step === 1 ? 'Salvar e ver link' : 'Continuar'}

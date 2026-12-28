@@ -1472,4 +1472,205 @@ test.describe('Festi — Fatia 4 e Fatia 5 (Recepção QR, Presentes, Casamento 
       histAxe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'),
     ).toEqual([]);
   });
+
+  test('R10 UI/UX: wizard único sem wizard aninhado, sem recorte na prévia do convite e sem overflow', async ({
+    page,
+  }) => {
+    const evId = '77777777-7777-4777-8777-777777777777';
+    const createdEvent = {
+      id: evId,
+      kind: 'party',
+      title: 'Festa Limpa R10',
+      eventType: 'Aniversário',
+      eventDate: '2027-07-20',
+      rsvpDeadline: '2027-07-10',
+      timezone: 'America/Sao_Paulo',
+      location: 'Terraço Festi',
+      estimatedAdults: 20,
+      estimatedKids: 5,
+      accessControlEnabled: false,
+      status: 'active',
+      version: 1,
+      createdAt: '2026-12-27T12:00:00Z',
+      updatedAt: '2026-12-27T12:00:00Z',
+      hasPlan: false,
+      planVersion: null,
+    };
+
+    await page.route('**/api/v1/auth/me', (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          authenticated: true,
+          ssoConfigured: true,
+          user: {
+            id: '11111111-1111-4111-8111-111111111111',
+            email: 'ana@example.com',
+            displayName: 'Ana',
+            emailVerified: true,
+          },
+        }),
+      }),
+    );
+    await page.route('**/api/v1/participations', (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ participations: [] }),
+      }),
+    );
+    await page.route('**/api/v1/events', (r) => {
+      if (r.request().method() === 'POST') {
+        return r.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ event: createdEvent, duplicate: false }),
+        });
+      }
+      return r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ events: [createdEvent] }),
+      });
+    });
+    await page.route(`**/api/v1/events/${evId}`, (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          event: createdEvent,
+          plan: null,
+          planVersion: null,
+          countSource: 'estimated',
+        }),
+      }),
+    );
+    await page.route(`**/api/v1/events/${evId}/invite`, (r) => {
+      if (r.request().method() === 'PUT') {
+        return r.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            invite: {
+              eventId: evId,
+              publicToken: 'festi_e2e_r10_invite_token_123456',
+              title: createdEvent.title,
+              message: 'Venha celebrar!',
+              location: createdEvent.location,
+              eventDate: createdEvent.eventDate,
+              rsvpDeadline: createdEvent.rsvpDeadline,
+              rsvpClosed: false,
+              theme: 'party',
+              maxGuestsPerGroup: 6,
+              version: 1,
+              createdAt: '2026-12-27T12:00:00Z',
+              updatedAt: '2026-12-27T12:00:00Z',
+            },
+            sharePath: '/convite?t=festi_e2e_r10_invite_token_123456',
+          }),
+        });
+      }
+      return r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          invite: null,
+          sharePath: null,
+          eventDefaults: {
+            title: createdEvent.title,
+            eventDate: createdEvent.eventDate,
+            rsvpDeadline: createdEvent.rsvpDeadline,
+            location: createdEvent.location,
+            timezone: createdEvent.timezone,
+            eventType: createdEvent.eventType,
+          },
+        }),
+      });
+    });
+    await page.route(`**/api/v1/events/${evId}/guests`, (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          guests: [],
+          summary: {
+            total: 0,
+            confirmed: 0,
+            confirmedAdults: 0,
+            confirmedKids: 0,
+            confirmedUnknown: 0,
+            pending: 0,
+            declined: 0,
+          },
+        }),
+      }),
+    );
+    await page.route(`**/api/v1/events/${evId}/tasks`, (r) =>
+      r.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ tasks: [], summary: { total: 0, pending: 0, done: 0 } }),
+      }),
+    );
+
+    const assertSingleWizardChrome = async (stepLabel: string) => {
+      await expect(page.locator('.r10-wizard-footer'), stepLabel).toHaveCount(1);
+      await expect(page.locator('.wizard-foot'), stepLabel).toHaveCount(0);
+      await expect(page.locator('.mod-progress'), stepLabel).toHaveCount(0);
+      const axe = await new AxeBuilder({ page })
+        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+        .analyze();
+      expect(
+        axe.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical'),
+        `axe em ${stepLabel}`,
+      ).toEqual([]);
+    };
+
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.goto('/eventos?novo=1');
+    await page.getByLabel('Nome do evento').fill('Festa Limpa R10');
+    await assertSingleWizardChrome('Etapa 1');
+    await page.getByRole('button', { name: 'Criar evento e continuar' }).click();
+
+    await expect(page.getByRole('heading', { level: 1, name: 'Monte seu cardápio' })).toBeVisible();
+    await assertSingleWizardChrome('Etapa 2');
+    await page.getByRole('button', { name: 'Pular esta etapa' }).click();
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Compras e orçamento' }),
+    ).toBeVisible();
+    await assertSingleWizardChrome('Etapa 3');
+    await page.getByRole('button', { name: 'Pular esta etapa' }).click();
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Personalize seu convite digital' }),
+    ).toBeVisible();
+    await assertSingleWizardChrome('Etapa 4');
+
+    // Confere zero recorte na prévia do convite e zero overflow em 1280px e 390px
+    for (const vp of [
+      { width: 1280, height: 860 },
+      { width: 390, height: 844 },
+    ]) {
+      await page.setViewportSize(vp);
+      const check = await page.evaluate(() => {
+        const card = document.querySelector('.invite-card');
+        return {
+          pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          cardOverflow: card ? card.scrollWidth - card.clientWidth : 0,
+        };
+      });
+      expect(check.pageOverflow, `page overflow ${vp.width}px`).toBeLessThanOrEqual(1);
+      expect(check.cardOverflow, `invite preview overflow ${vp.width}px`).toBeLessThanOrEqual(1);
+    }
+
+    await page.setViewportSize({ width: 1280, height: 860 });
+    await page.getByRole('button', { name: 'Continuar' }).click();
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: 'Recursos extras (opcionais)' }),
+    ).toBeVisible();
+    await assertSingleWizardChrome('Etapa 5');
+  });
 });

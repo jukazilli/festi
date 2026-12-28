@@ -47,15 +47,11 @@ type ShoppingFilter = 'all' | 'missing' | 'covered';
 interface PlannerWorkspaceAppProps {
   readonly initialTab?: WorkspaceTab;
   readonly embeddedEventId?: string;
-  readonly onSkipStep?: () => void;
-  readonly onFinishStep?: () => void;
 }
 
 export function PlannerWorkspaceApp({
   initialTab = 'summary',
   embeddedEventId,
-  onSkipStep,
-  onFinishStep,
 }: PlannerWorkspaceAppProps) {
   const [plan, setPlan] = useState<PartyPlan>(() =>
     createEmptyPlan({ title: 'Minha festa', adults: 10, kids: 0 }),
@@ -680,7 +676,11 @@ export function PlannerWorkspaceApp({
   const detailsItem = plan.items.find((i) => i.id === detailsItemId) ?? null;
 
   if (!hydrated) {
-    return (
+    return embeddedEventId ? (
+      <div className="card">
+        <p>Carregando planejamento...</p>
+      </div>
+    ) : (
       <section className="app-shell">
         <div className="card">
           <p>Carregando planejamento...</p>
@@ -689,46 +689,81 @@ export function PlannerWorkspaceApp({
     );
   }
 
+  const Wrapper = embeddedEventId ? 'div' : 'section';
+  const wrapperClass = embeddedEventId ? 'stack' : 'app-shell';
+
   return (
-    <section className="app-shell" aria-label="Planejamento de festa">
-      <header className="app-head">
-        <div>
-          <h1 style={{ fontSize: 'clamp(26px, 3.6vw, 38px)' }}>
-            {plan.title.trim() || 'Minha festa'}
-          </h1>
-          <p>
-            {(plan.adults + plan.kids).toLocaleString('pt-BR')} convidados ({plan.adults} adultos ·{' '}
-            {plan.kids} crianças) · v{plan.version}
-            {plan.eventDate ? ` · ${plan.eventDate.split('-').reverse().join('/')}` : ''}
-          </p>
-        </div>
-        <div className="actions-row no-print">
-          <button type="button" className="btn btn--secondary btn--sm" onClick={openReviseModal}>
-            Revisar planejamento
-          </button>
-          {remoteEventId ? (
+    <Wrapper className={wrapperClass} aria-label="Planejamento de festa">
+      {!embeddedEventId ? (
+        <header className="app-head">
+          <div>
+            <h1 style={{ fontSize: 'clamp(26px, 3.6vw, 38px)' }}>
+              {plan.title.trim() || 'Minha festa'}
+            </h1>
+            <p>
+              {(plan.adults + plan.kids).toLocaleString('pt-BR')} convidados ({plan.adults} adultos
+              · {plan.kids} crianças) · v{plan.version}
+              {plan.eventDate ? ` · ${plan.eventDate.split('-').reverse().join('/')}` : ''}
+            </p>
+          </div>
+          <div className="actions-row no-print">
+            <button type="button" className="btn btn--secondary btn--sm" onClick={openReviseModal}>
+              Revisar planejamento
+            </button>
+            {remoteEventId ? (
+              <button
+                type="button"
+                className="btn btn--mint btn--sm"
+                disabled={remoteSaving}
+                onClick={handleSaveRemote}
+              >
+                {remoteSaving ? 'Salvando...' : 'Salvar na conta'}
+              </button>
+            ) : (
+              <button type="button" className="btn btn--mint btn--sm" onClick={handleSaveLocal}>
+                Salvar neste dispositivo
+              </button>
+            )}
             <button
               type="button"
-              className="btn btn--mint btn--sm"
-              disabled={remoteSaving}
-              onClick={handleSaveRemote}
+              className="btn btn--outline btn--sm"
+              onClick={() => setShowExport(true)}
             >
-              {remoteSaving ? 'Salvando...' : 'Salvar na conta'}
+              Exportar
             </button>
-          ) : (
-            <button type="button" className="btn btn--mint btn--sm" onClick={handleSaveLocal}>
-              Salvar neste dispositivo
-            </button>
-          )}
-          <button
-            type="button"
-            className="btn btn--outline btn--sm"
-            onClick={() => setShowExport(true)}
-          >
-            Exportar
-          </button>
+          </div>
+        </header>
+      ) : (
+        <div className="stack" style={{ gap: '10px' }}>
+          <div className="r10-wizard-heading" style={{ marginBottom: 0 }}>
+            <h1>Compras e orçamento</h1>
+            <p>Ajuste embalagens, registre encomendas e acompanhe o custo do evento.</p>
+          </div>
+          <div className="r10-workspace-meta no-print">
+            <span className="pill pill--lav">
+              {(plan.adults + plan.kids).toLocaleString('pt-BR')} convidados ({plan.adults} adultos
+              · {plan.kids} crianças) · v{plan.version}
+            </span>
+            <div className="actions-row">
+              <button
+                type="button"
+                className="btn btn--outline btn--sm"
+                disabled={remoteSaving}
+                onClick={handleSaveRemote}
+              >
+                {remoteSaving ? 'Salvando...' : 'Salvar alterações'}
+              </button>
+              <button
+                type="button"
+                className="btn btn--outline btn--sm"
+                onClick={() => setShowExport(true)}
+              >
+                Exportar
+              </button>
+            </div>
+          </div>
         </div>
-      </header>
+      )}
 
       {remoteEventId && !embeddedEventId && (
         <div className="row-between" style={{ marginBottom: '12px' }}>
@@ -740,23 +775,6 @@ export function PlannerWorkspaceApp({
               ? `Sincronizado · plano v${remotePlanVersion}`
               : 'Novo cardápio do evento'}
           </span>
-        </div>
-      )}
-
-      {embeddedEventId && (onSkipStep || onFinishStep) && (
-        <div className="wizard-foot" style={{ marginBottom: '16px', paddingTop: 0, borderTop: 0 }}>
-          {onSkipStep ? (
-            <button type="button" className="link-btn" onClick={onSkipStep}>
-              Pular compras e orçamento
-            </button>
-          ) : (
-            <span />
-          )}
-          {onFinishStep && (
-            <button type="button" className="btn btn--sm" onClick={onFinishStep}>
-              Avançar para convite digital
-            </button>
-          )}
         </div>
       )}
 
@@ -1918,6 +1936,6 @@ export function PlannerWorkspaceApp({
           {toast}
         </div>
       )}
-    </section>
+    </Wrapper>
   );
 }

@@ -2,6 +2,12 @@
 
 Todas as entregas notáveis do produto Festi (`jukazilli/festi`) são registradas aqui.
 
+## [0.7.0] — Ondas R10 UI/UX: WizardShell único estilo `tic.`, barras de rolagem e prévia sem recorte (27/12/2026)
+- **WizardShell único (`src/components/ui/WizardShell.tsx`):** stepper horizontal numerado em linha limpa logo abaixo do header e rodapé único (`Voltar` | `Pular esta etapa` opcional | `Continuar`), mantendo header e footer do Festi e rolando automaticamente para o topo ao trocar de etapa.
+- **Fim do "wizard dentro de wizard":** `EventWizardFlow`, `PartyCalculatorApp` (embutido e standalone), `PlannerWorkspaceApp` (embutido), `InviteEditorPanel` (embutido em tela única 2 colunas) e wizard de `/casamento` unificados sem steppers ou rodapés duplicados.
+- **Barras de rolagem e prévia de convite:** `overflow-x: clip` + `scrollbar-gutter: stable` em `html`, chips de categoria sem barra horizontal (`.cat-chips` `flex-wrap: wrap`), scrollbars finas, chevron SVG restaurado em `.r8-guest-controls select` e `cardOverflow: 0` em `InvitePreviewCard`.
+- **Redução de botões:** ações secundárias do link de convite (`Encerrar/Reabrir` e `Regenerar link`) recolhidas em `<details className="r10-disclosure">Configurações do link</details>`; Etapa 5 com cards planos `.r10-option-card`.
+
 ## [0.6.0] — Fatia 6: Tarefas do anfitrião, correções reais e preparação de release (27/12/2026)
 - **Tarefas do anfitrião por evento:** migration `006_festi_host_tasks.sql` (RLS estrito), domínio puro (`src/domain/tasks/`), API `/api/v1/events/:id/tasks*` (CRUD + checklist sugerido opt-in por tipo de evento), UI `HostTasksPanel` e card no Action Hub (`?tab=tasks`).
 - **Correção real da câmera QR em produção:** `Permissions-Policy: camera=(self)` exclusivamente em `/recepcao` (mantendo `camera=()` nas demais rotas).

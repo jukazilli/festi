@@ -67,11 +67,7 @@ export function InvitePreviewCard({
                 Até {maxGuestsPerGroup} pessoa(s) por confirmação, informando se é adulto ou
                 criança.
               </p>
-              <div
-                className="btn btn--outline btn--sm"
-                aria-disabled="true"
-                style={{ opacity: 0.7 }}
-              >
+              <div className="invite-preview-cta" aria-disabled="true">
                 Prévia do formulário de confirmação
               </div>
             </div>

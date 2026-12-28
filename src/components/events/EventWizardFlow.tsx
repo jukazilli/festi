@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { ArrowLeft, Check, Gift, QrCode } from 'lucide-react';
+import { useCallback, useRef, useState } from 'react';
+import { Gift, QrCode } from 'lucide-react';
 import { validateCreateEventInput, type FestiEvent } from '../../domain/events';
 import {
   createEmptyPlan,
@@ -16,6 +16,7 @@ import {
 } from '../../infrastructure/apiClient';
 import { PartyCalculatorApp } from '../calculator/PartyCalculatorApp';
 import { InviteEditorPanel } from '../invites/InviteEditorPanel';
+import { WizardShell } from '../ui/WizardShell';
 import { PlannerWorkspaceApp } from '../workspace/PlannerWorkspaceApp';
 
 const EVENT_TYPES: readonly EventType[] = [
@@ -32,7 +33,7 @@ const WIZARD_STEPS = [
   'Cardápio',
   'Compras e orçamento',
   'Convite digital',
-  'Presentes e entrada',
+  'Extras',
 ] as const;
 
 interface EventWizardFlowProps {
@@ -74,6 +75,18 @@ export function EventWizardFlow({
   );
   const [kids, setKids] = useState(String(existingEvent?.estimatedKids ?? importDraft?.kids ?? 0));
   const [idemKey] = useState(() => createId());
+
+  // Estado sincronizado da Etapa 2 (Cardápio) e callback de salvar da Etapa 4 (Convite)
+  const menuPlanRef = useRef<PartyPlan | null>(null);
+  const saveInviteRef = useRef<(() => Promise<boolean>) | null>(null);
+
+  const handleMenuPlanChange = useCallback((plan: PartyPlan) => {
+    menuPlanRef.current = plan;
+  }, []);
+
+  const handleRegisterInviteSave = useCallback((fn: (() => Promise<boolean>) | null) => {
+    saveInviteRef.current = fn;
+  }, []);
 
   // Etapa 5 — Opcionais
   const [enableGifts, setEnableGifts] = useState(false);
@@ -118,12 +131,18 @@ export function EventWizardFlow({
       return;
     }
     setEvent(res.value.event);
-    onToast('Evento criado! Continue pelas etapas opcionais ou pule o que preferir.');
+    onToast('Evento criado! Continue pelas etapas ou pule o que preferir.');
     setStep(importDraft ? 2 : 1);
   }
 
-  async function handleSaveMenuFromStep2(plan: PartyPlan) {
+  async function handleContinueStep2() {
     if (!event) return;
+    const plan = menuPlanRef.current;
+    const activeCount = plan ? plan.items.filter((i) => !i.archived).length : 0;
+    if (!plan || activeCount === 0) {
+      setStep(2);
+      return;
+    }
     setSaving(true);
     setError('');
     const res = await saveRemoteEventPlan(event.id, {
@@ -143,6 +162,20 @@ export function EventWizardFlow({
     setEvent((cur) => (cur ? { ...cur, hasPlan: true, planVersion: res.value.planVersion } : cur));
     onToast('Cardápio salvo no evento.');
     setStep(2);
+  }
+
+  async function handleContinueStep4() {
+    setError('');
+    if (!saveInviteRef.current) {
+      setStep(4);
+      return;
+    }
+    setSaving(true);
+    const ok = await saveInviteRef.current();
+    setSaving(false);
+    if (ok) {
+      setStep(4);
+    }
   }
 
   async function handleFinishStep5() {
@@ -178,78 +211,119 @@ export function EventWizardFlow({
     onComplete(nextEvent);
   }
 
-  const pct = Math.round(((step + 1) / WIZARD_STEPS.length) * 100);
+  const isNarrow = step === 0 || step === 4;
+
+  const footerLeft =
+    step === 0 ? (
+      <button type="button" className="btn btn--outline" onClick={onCancel}>
+        Cancelar
+      </button>
+    ) : (
+      <button
+        type="button"
+        className="btn btn--outline"
+        disabled={saving}
+        onClick={() => {
+          setError('');
+          setStep((s) => Math.max(0, s - 1));
+        }}
+      >
+        Voltar
+      </button>
+    );
+
+  const footerRight =
+    step === 0 ? (
+      <button type="submit" form="festi-wizard-step1" className="btn" disabled={saving}>
+        {saving ? 'Salvando...' : event ? 'Continuar' : 'Criar evento e continuar'}
+      </button>
+    ) : step === 1 ? (
+      <>
+        <button type="button" className="link-btn" disabled={saving} onClick={() => setStep(2)}>
+          Pular esta etapa
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={saving}
+          onClick={() => void handleContinueStep2()}
+        >
+          {saving ? 'Salvando...' : 'Continuar'}
+        </button>
+      </>
+    ) : step === 2 ? (
+      <>
+        <button type="button" className="link-btn" onClick={() => setStep(3)}>
+          Pular esta etapa
+        </button>
+        <button type="button" className="btn" onClick={() => setStep(3)}>
+          Continuar
+        </button>
+      </>
+    ) : step === 3 ? (
+      <>
+        <button type="button" className="link-btn" disabled={saving} onClick={() => setStep(4)}>
+          Pular esta etapa
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={saving}
+          onClick={() => void handleContinueStep4()}
+        >
+          {saving ? 'Salvando...' : 'Continuar'}
+        </button>
+      </>
+    ) : (
+      <button
+        type="button"
+        className="btn"
+        disabled={saving}
+        onClick={() => void handleFinishStep5()}
+      >
+        {saving ? 'Finalizando...' : 'Concluir e abrir painel'}
+      </button>
+    );
 
   return (
-    <section
-      className={step === 2 ? 'app-shell' : 'app-shell app-shell--narrow'}
-      aria-label="Assistente guiado de festa"
-    >
-      <div style={{ marginBottom: '12px' }}>
-        <button type="button" className="link-btn" onClick={onCancel} style={{ gap: '6px' }}>
-          <ArrowLeft size={16} aria-hidden="true" />
-          Voltar para meus eventos
+    <WizardShell
+      ariaLabel="Assistente guiado de festa"
+      steps={WIZARD_STEPS}
+      currentStep={step}
+      narrow={isNarrow}
+      canJumpToStep={(idx) => Boolean(event) || idx === 0}
+      onStepClick={(idx) => {
+        if (Boolean(event) || idx === 0) {
+          setError('');
+          setStep(idx);
+        }
+      }}
+      topRightAction={
+        <button type="button" className="link-btn" onClick={onCancel}>
+          Meus eventos
         </button>
-      </div>
-
-      <div className="wizard-bar">
-        <span className="wizard-steps-label">
-          Etapa {step + 1} de {WIZARD_STEPS.length} · {WIZARD_STEPS[step]}
-        </span>
-        {step > 0 && step < 4 && (
-          <button type="button" className="link-btn" onClick={() => setStep((s) => s + 1)}>
-            Pular esta etapa
-          </button>
-        )}
-      </div>
-
-      <div
-        className="progress-track"
-        role="progressbar"
-        aria-label={`Progresso do assistente: etapa ${step + 1} de ${WIZARD_STEPS.length}`}
-        aria-valuemin={1}
-        aria-valuemax={WIZARD_STEPS.length}
-        aria-valuenow={step + 1}
-      >
-        <span className="progress-fill" style={{ width: `${pct}%` }} />
-      </div>
-
-      <div className="r9-wizard-steps" aria-label="Etapas">
-        {WIZARD_STEPS.map((label, idx) => {
-          const canJump = Boolean(event) || idx === 0;
-          const isActive = idx === step;
-          const isDone = idx < step;
-          return (
-            <button
-              key={label}
-              type="button"
-              disabled={!canJump}
-              onClick={() => canJump && setStep(idx)}
-              className={`r9-stepper-pill ${
-                isActive ? 'r9-stepper-pill--active' : isDone ? 'r9-stepper-pill--done' : ''
-              }`}
-            >
-              {isDone ? <Check size={13} aria-hidden="true" /> : <span>{idx + 1}</span>}
-              <span>{label}</span>
-            </button>
-          );
-        })}
-      </div>
-
+      }
+      footerLeft={footerLeft}
+      footerRight={footerRight}
+    >
       {error && (
-        <div className="alert alert--error" role="alert" style={{ marginBottom: '16px' }}>
+        <div className="alert alert--error" role="alert" style={{ marginBottom: '20px' }}>
           {error}
         </div>
       )}
 
       {/* Etapa 1: Dados do evento */}
       {step === 0 && (
-        <form className="card wizard-card" onSubmit={handleStep1Submit} noValidate>
-          <div>
-            <h1 style={{ fontSize: 'clamp(24px, 3.6vw, 32px)' }}>Vamos começar pelo evento</h1>
-            <p className="small" style={{ marginTop: '4px' }}>
-              Depois você decide quais etapas configurar agora e quais deixar para depois.
-            </p>
+        <form
+          id="festi-wizard-step1"
+          className="stack"
+          style={{ gap: '20px' }}
+          onSubmit={handleStep1Submit}
+          noValidate
+        >
+          <div className="r10-wizard-heading" style={{ marginBottom: '4px' }}>
+            <h1>Vamos começar pelo evento</h1>
+            <p>Depois você decide quais etapas configurar agora e quais pular.</p>
           </div>
 
           {importDraft && (
@@ -346,138 +420,91 @@ export function EventWizardFlow({
               />
             </div>
           </div>
-
-          <div className="wizard-foot">
-            <button type="button" className="btn btn--outline" onClick={onCancel}>
-              Cancelar
-            </button>
-            <button type="submit" className="btn" disabled={saving}>
-              {saving ? 'Salvando...' : event ? 'Continuar' : 'Criar evento e continuar'}
-            </button>
-          </div>
         </form>
       )}
 
-      {/* Etapa 2: Cardápio e quantidades */}
+      {/* Etapa 2: Cardápio (embutido, sem stepper nem rodapé interno) */}
       {step === 1 && event && (
-        <div className="stack">
-          <div className="card">
-            <h2 style={{ fontSize: '22px' }}>Cardápio e quantidades</h2>
-            <p className="small">
-              Escolha o que vai servir para {event.estimatedAdults} adulto(s) e{' '}
-              {event.estimatedKids} criança(s). Você pode pular e voltar quando quiser.
-            </p>
-          </div>
-          <PartyCalculatorApp
-            embedded
-            initialPlan={createEmptyPlan({
-              id: event.id,
-              title: event.title,
-              eventType: event.eventType,
-              eventDate: event.eventDate,
-              adults: event.estimatedAdults || 10,
-              kids: event.estimatedKids || 0,
-            })}
-            onSaveToEvent={handleSaveMenuFromStep2}
-            onSkip={() => setStep(2)}
-          />
-        </div>
-      )}
-
-      {/* Etapa 3: Lista de compras e orçamento (nativa dentro do assistente!) */}
-      {step === 2 && event && (
-        <PlannerWorkspaceApp
-          embeddedEventId={event.id}
-          initialTab="shopping"
-          onSkipStep={() => setStep(3)}
-          onFinishStep={() => setStep(3)}
+        <PartyCalculatorApp
+          embedded
+          initialPlan={createEmptyPlan({
+            id: event.id,
+            title: event.title,
+            eventType: event.eventType,
+            eventDate: event.eventDate,
+            adults: event.estimatedAdults || 10,
+            kids: event.estimatedKids || 0,
+          })}
+          onPlanChange={handleMenuPlanChange}
         />
       )}
 
-      {/* Etapa 4: Convite digital */}
+      {/* Etapa 3: Compras e orçamento (embutido, sem rodapé duplicado) */}
+      {step === 2 && event && (
+        <PlannerWorkspaceApp embeddedEventId={event.id} initialTab="shopping" />
+      )}
+
+      {/* Etapa 4: Convite digital (embutido, tela única, zero wizard dentro de wizard) */}
       {step === 3 && event && (
-        <div className="stack">
-          <InviteEditorPanel
-            event={event}
-            onUnauthorized={onUnauthorized}
-            onToast={onToast}
-            onSkip={() => setStep(4)}
-          />
-          <div className="wizard-foot">
-            <button type="button" className="btn btn--outline" onClick={() => setStep(2)}>
-              Voltar
-            </button>
-            <button type="button" className="btn" onClick={() => setStep(4)}>
-              Continuar para presentes e QR
-            </button>
-          </div>
-        </div>
+        <InviteEditorPanel
+          embedded
+          event={event}
+          onUnauthorized={onUnauthorized}
+          onToast={onToast}
+          onRegisterSave={handleRegisterInviteSave}
+        />
       )}
 
-      {/* Etapa 5: Presentes e entrada (QR) */}
+      {/* Etapa 5: Extras opcionais */}
       {step === 4 && event && (
-        <div className="card wizard-card">
-          <div>
-            <h2 style={{ fontSize: '24px' }}>Recursos extras (opcionais)</h2>
-            <p className="small" style={{ marginTop: '4px' }}>
-              Ative agora apenas o que fizer sentido para o seu evento. Você poderá ajustar tudo no
-              painel depois.
-            </p>
+        <div className="stack" style={{ gap: '20px' }}>
+          <div className="r10-wizard-heading" style={{ marginBottom: '4px' }}>
+            <h1>Recursos extras (opcionais)</h1>
+            <p>Ative agora o que fizer sentido. Você poderá ajustar tudo no painel depois.</p>
           </div>
 
-          <label
-            className="card r9-event-card-row"
-            style={{ cursor: 'pointer', boxShadow: 'none' }}
-          >
-            <span className="r9-hub-card__icon" aria-hidden="true">
-              <Gift size={22} />
-            </span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <strong>Ativar lista de presentes</strong>
-              <small style={{ display: 'block' }}>
-                Seus convidados reservam itens gratuitamente, sem pagamento online.
-              </small>
-            </div>
-            <input
-              type="checkbox"
-              checked={enableGifts}
-              onChange={(e) => setEnableGifts(e.target.checked)}
-              style={{ width: '20px', height: '20px', accentColor: 'var(--brand)' }}
-            />
-          </label>
+          <div className="r10-option-grid">
+            <label className={`r10-option-card ${enableGifts ? 'r10-option-card--selected' : ''}`}>
+              <span className="r9-hub-card__icon" aria-hidden="true">
+                <Gift size={22} />
+              </span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <strong>Lista de presentes</strong>
+                <small style={{ display: 'block', marginTop: '4px' }}>
+                  Seus convidados reservam itens gratuitamente, sem pagamento online.
+                </small>
+              </div>
+              <input
+                type="checkbox"
+                checked={enableGifts}
+                onChange={(e) => setEnableGifts(e.target.checked)}
+                style={{ width: '20px', height: '20px', accentColor: 'var(--brand)' }}
+              />
+            </label>
 
-          <label
-            className="card r9-event-card-row"
-            style={{ cursor: 'pointer', boxShadow: 'none' }}
-          >
-            <span className="r9-hub-card__icon" aria-hidden="true">
-              <QrCode size={22} />
-            </span>
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <strong>Controlar entrada com QR Code na recepção</strong>
-              <small style={{ display: 'block' }}>
-                Gera passes individuais sem dados pessoais para validar em &ldquo;Iniciar
-                recepção&rdquo;.
-              </small>
-            </div>
-            <input
-              type="checkbox"
-              checked={enableAccessQr}
-              onChange={(e) => setEnableAccessQr(e.target.checked)}
-              style={{ width: '20px', height: '20px', accentColor: 'var(--brand)' }}
-            />
-          </label>
-
-          <div className="wizard-foot">
-            <button type="button" className="btn btn--outline" onClick={() => setStep(3)}>
-              Voltar
-            </button>
-            <button type="button" className="btn" disabled={saving} onClick={handleFinishStep5}>
-              {saving ? 'Finalizando...' : 'Concluir e abrir painel'}
-            </button>
+            <label
+              className={`r10-option-card ${enableAccessQr ? 'r10-option-card--selected' : ''}`}
+            >
+              <span className="r9-hub-card__icon" aria-hidden="true">
+                <QrCode size={22} />
+              </span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <strong>Entrada com QR Code</strong>
+                <small style={{ display: 'block', marginTop: '4px' }}>
+                  Passes individuais sem dados pessoais para validar em &ldquo;Iniciar
+                  recepção&rdquo;.
+                </small>
+              </div>
+              <input
+                type="checkbox"
+                checked={enableAccessQr}
+                onChange={(e) => setEnableAccessQr(e.target.checked)}
+                style={{ width: '20px', height: '20px', accentColor: 'var(--brand)' }}
+              />
+            </label>
           </div>
         </div>
       )}
-    </section>
+    </WizardShell>
   );
 }
