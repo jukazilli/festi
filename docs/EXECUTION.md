@@ -218,3 +218,9 @@ Sem deploy, sem alteração de DNS, sem banco remoto, sem modificação em `juka
 - **Novo [CollapsibleSection.tsx](../src/components/ui/CollapsibleSection.tsx):** substituiu todos os `<details>`/`<summary>` nativos dentro de componentes React (`Ajustes de cálculo` e `Configurações do link`) por chevron Lucide animado.
 - **Verificações:** `pnpm check` (92 arquivos, Vitest **15/15 arquivos · 63/63 testes**, build 16 páginas), `pnpm test:e2e` (**16/16 Playwright + `axe-core` WCAG 2.2 AA**), 5 capturas desktop/mobile (`details: 0`, `footers: 0`), `:hover` audit (`0` fora de `@media`), `r08/SHA256SUMS` (`11/11 OK`).
 - Staging Worker (`festi-staging`, versão `0023197e-f50b-4fc5-8d80-ad4549993415`) publicado e validado ao vivo.
+
+### Refino R10.6 — Tela de Convite digital standalone no `WizardShell` (28/12/2026)
+- `EventsApp` monta `InviteEditorPanel` em largura total (sem `.app-shell` externo).
+- `InviteEditorPanel` standalone migrado para `WizardShell` (`Informações` · `Tema visual` · `Compartilhar` | `Voltar ao painel` · `Ver convidados`), removendo card externo, `.mod-progress`, `.wizard-foot` inferior e botão duplicado.
+- Em `Compartilhar`: `Copiar link`, `Enviar por WhatsApp`, `Visualizar convite` e `CollapsibleSection` *Configurações do link* com 2 linhas simétricas (`Receber confirmações` | `Encerrar/Reabrir` e `Substituir link` | `Regenerar link`).
+- Verificado: `pnpm check` (92 arquivos, 63/63 Vitest, 16 páginas), `pnpm test:e2e` (**16/16 PASS** + `axe-core` WCAG 2.2 AA), 3 screenshots desktop/mobile (`cardOverflow: 0`), `:hover` audit (`0`), `r08/SHA256SUMS` (`11/11 OK`). Staging Worker versão `0ac92f24-71d6-446d-a35e-9bc0fc9211ac`.

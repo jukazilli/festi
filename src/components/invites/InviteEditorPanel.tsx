@@ -16,12 +16,16 @@ import {
 import { InvitePreviewCard } from './InvitePreviewCard';
 import { ThemeIcon } from './ThemeIcon';
 import { CollapsibleSection } from '../ui/CollapsibleSection';
+import { WizardShell } from '../ui/WizardShell';
+
+const INVITE_STEPS = ['Informações', 'Tema visual', 'Compartilhar'] as const;
 
 interface InviteEditorPanelProps {
   readonly event: FestiEvent;
   readonly onUnauthorized: () => void;
   readonly onToast: (msg: string) => void;
   readonly onOpenGuests?: () => void;
+  readonly onBackToHub?: () => void;
   readonly embedded?: boolean;
   readonly onRegisterSave?: (fn: (() => Promise<boolean>) | null) => void;
 }
@@ -31,6 +35,7 @@ export function InviteEditorPanel({
   onUnauthorized,
   onToast,
   onOpenGuests,
+  onBackToHub,
   embedded = false,
   onRegisterSave,
 }: InviteEditorPanelProps) {
@@ -226,10 +231,18 @@ export function InviteEditorPanel({
   }
 
   if (loading) {
-    return (
+    return embedded ? (
       <div className="card">
         <p>Carregando convite...</p>
       </div>
+    ) : (
+      <section className="r10-wizard" aria-label="Convite digital">
+        <div className="r10-wizard-body">
+          <div className="card" style={{ boxShadow: 'none' }}>
+            <p>Carregando convite...</p>
+          </div>
+        </div>
+      </section>
     );
   }
 
@@ -392,45 +405,92 @@ export function InviteEditorPanel({
     );
   }
 
-  return (
-    <div className="stack">
-      <div className="card">
-        <div className="row-between">
-          <div>
-            <h3>Convite digital</h3>
-            <small>Etapa {step + 1} de 3 · Personalize a página que seus convidados recebem.</small>
-          </div>
-          {invite && (
-            <span className={`pill ${invite.rsvpClosed || expired ? 'pill--warn' : 'pill--mint'}`}>
-              {invite.rsvpClosed
-                ? 'Confirmações encerradas'
-                : expired
-                  ? 'Prazo vencido'
-                  : 'Aceitando respostas'}
-            </span>
-          )}
-        </div>
+  const standaloneBackAction =
+    step === 0 ? (
+      onBackToHub ? (
+        <button type="button" className="btn btn--outline btn--sm" onClick={onBackToHub}>
+          Voltar
+        </button>
+      ) : null
+    ) : step === 1 ? (
+      <button
+        type="button"
+        className="btn btn--outline btn--sm"
+        disabled={saving}
+        onClick={() => {
+          setError('');
+          setStep(0);
+        }}
+      >
+        Voltar
+      </button>
+    ) : (
+      <button
+        type="button"
+        className="btn btn--outline btn--sm"
+        onClick={onBackToHub ?? (() => setStep(1))}
+      >
+        Voltar ao painel
+      </button>
+    );
 
-        <div
-          className="mod-progress"
-          role="progressbar"
-          aria-label={`Etapa ${step + 1} de 3`}
-          aria-valuemin={1}
-          aria-valuemax={3}
-          aria-valuenow={step + 1}
-        >
-          <span className={step >= 0 ? 'on' : ''} />
-          <span className={step >= 1 ? 'on' : ''} />
-          <span className={step >= 2 ? 'on' : ''} />
+  const standalonePrimaryAction =
+    step < 2 ? (
+      <button type="button" className="btn btn--sm" disabled={saving} onClick={handleNext}>
+        {saving ? 'Salvando...' : step === 1 ? 'Salvar e ver link' : 'Continuar'}
+      </button>
+    ) : onOpenGuests ? (
+      <button type="button" className="btn btn--sm" onClick={onOpenGuests}>
+        Ver convidados
+      </button>
+    ) : null;
+
+  return (
+    <>
+      <WizardShell
+        ariaLabel="Convite digital"
+        steps={INVITE_STEPS}
+        currentStep={step}
+        canJumpToStep={(idx) => Boolean(invite) || idx <= step}
+        onStepClick={(idx) => {
+          if (Boolean(invite) || idx <= step) {
+            setError('');
+            setStep(idx as 0 | 1 | 2);
+          }
+        }}
+        backAction={standaloneBackAction}
+        primaryAction={standalonePrimaryAction}
+      >
+        <div className="r10-wizard-heading">
+          <div className="row-between" style={{ alignItems: 'center', gap: '10px' }}>
+            <h1>Convite digital</h1>
+            {invite && (
+              <span
+                className={`pill ${invite.rsvpClosed || expired ? 'pill--warn' : 'pill--mint'}`}
+              >
+                {invite.rsvpClosed
+                  ? 'Confirmações encerradas'
+                  : expired
+                    ? 'Prazo vencido'
+                    : 'Aceitando respostas'}
+              </span>
+            )}
+          </div>
+          <p>
+            {step === 0 && 'Defina os dados e a mensagem que seus convidados vão ver.'}
+            {step === 1 && 'Escolha o visual que combina com a sua celebração.'}
+            {step === 2 &&
+              'Compartilhe este link com seus convidados. Eles confirmam presença sem precisar criar conta.'}
+          </p>
         </div>
 
         {error && (
-          <div className="alert alert--error" role="alert" style={{ marginBottom: '14px' }}>
+          <div className="alert alert--error" role="alert" style={{ marginBottom: '18px' }}>
             {error}
           </div>
         )}
 
-        <div className="mod-two" style={{ marginTop: '14px' }}>
+        <div className="mod-two">
           <div className="stack">
             {step === 0 && (
               <>
@@ -504,44 +564,34 @@ export function InviteEditorPanel({
             )}
 
             {step === 1 && (
-              <>
-                <h4>Escolha o estilo visual</h4>
-                <div className="theme-grid">
-                  {INVITE_THEMES.map((key) => {
-                    const meta = INVITE_THEME_META[key];
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        className="theme-tile"
-                        aria-pressed={theme === key}
-                        onClick={() => setTheme(key)}
-                      >
-                        <span className={`theme-art theme-${key}`} aria-hidden="true">
-                          {key !== 'photo' ? (
-                            <span className="r9-theme-icon-badge">
-                              <ThemeIcon theme={key} size={22} />
-                            </span>
-                          ) : null}
-                        </span>
-                        <strong>{meta.label}</strong>
-                        <small>{meta.subtitle}</small>
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
+              <div className="theme-grid">
+                {INVITE_THEMES.map((key) => {
+                  const meta = INVITE_THEME_META[key];
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      className="theme-tile"
+                      aria-pressed={theme === key}
+                      onClick={() => setTheme(key)}
+                    >
+                      <span className={`theme-art theme-${key}`} aria-hidden="true">
+                        {key !== 'photo' ? (
+                          <span className="r9-theme-icon-badge">
+                            <ThemeIcon theme={key} size={22} />
+                          </span>
+                        ) : null}
+                      </span>
+                      <strong>{meta.label}</strong>
+                      <small>{meta.subtitle}</small>
+                    </button>
+                  );
+                })}
+              </div>
             )}
 
             {step === 2 && (
               <div className="stack">
-                <h4>Seu link de convite</h4>
-                <p className="small">
-                  O link é aleatório e não expõe o ID do evento nem a lista de convidados. Cada
-                  pessoa confirma sem criar conta e recebe um recibo privado para editar apenas o
-                  próprio grupo.
-                </p>
-
                 {fullShareUrl ? (
                   <>
                     <div className="r8-share-row">
@@ -559,15 +609,6 @@ export function InviteEditorPanel({
                     </div>
                     <div className="actions-row">
                       <a
-                        className="btn btn--outline btn--sm"
-                        href={sharePath ?? '#'}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                      >
-                        <ExternalLink size={15} aria-hidden="true" />
-                        Abrir convite público
-                      </a>
-                      <a
                         className="btn btn--mint btn--sm"
                         href={`https://wa.me/?text=${encodeURIComponent(
                           `Você está convidado para ${title}! Confirme sua presença aqui: ${fullShareUrl}`,
@@ -577,17 +618,28 @@ export function InviteEditorPanel({
                       >
                         Enviar por WhatsApp
                       </a>
+                      <a
+                        className="btn btn--outline btn--sm"
+                        href={sharePath ?? '#'}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <ExternalLink size={15} aria-hidden="true" />
+                        Visualizar convite
+                      </a>
                     </div>
                   </>
                 ) : (
-                  <button
-                    type="button"
-                    className="btn"
-                    disabled={saving}
-                    onClick={() => persistInvite()}
-                  >
-                    Gerar link de convite
-                  </button>
+                  <div>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={saving}
+                      onClick={() => persistInvite()}
+                    >
+                      Gerar link de convite
+                    </button>
+                  </div>
                 )}
 
                 <CollapsibleSection label="Configurações do link" variant="card">
@@ -598,7 +650,7 @@ export function InviteEditorPanel({
                         {rsvpClosed
                           ? 'Encerrado manualmente pelo organizador.'
                           : expired
-                            ? 'Prazo vencido — estenda ou limpe a data na etapa 1 para reabrir.'
+                            ? 'Prazo vencido — estenda ou limpe a data em Informações para reabrir.'
                             : 'Aberto para novas confirmações.'}
                       </small>
                     </div>
@@ -613,7 +665,12 @@ export function InviteEditorPanel({
                   </div>
                   {invite && (
                     <div className="row-between">
-                      <small>Substituir o endereço público e desativar o link atual.</small>
+                      <div>
+                        <strong>Substituir link</strong>
+                        <small style={{ display: 'block' }}>
+                          Desativa o link anterior e gera um novo endereço.
+                        </small>
+                      </div>
                       <button
                         type="button"
                         className="btn btn--outline btn--sm"
@@ -625,18 +682,6 @@ export function InviteEditorPanel({
                     </div>
                   )}
                 </CollapsibleSection>
-
-                {onOpenGuests && (
-                  <div>
-                    <button
-                      type="button"
-                      className="btn btn--outline btn--sm"
-                      onClick={onOpenGuests}
-                    >
-                      Ver lista de convidados
-                    </button>
-                  </div>
-                )}
               </div>
             )}
           </div>
@@ -653,30 +698,7 @@ export function InviteEditorPanel({
             />
           </div>
         </div>
-
-        <div className="wizard-foot" style={{ marginTop: '20px' }}>
-          <button
-            type="button"
-            className="btn btn--outline btn--sm"
-            disabled={step === 0 || saving}
-            onClick={() => {
-              setError('');
-              setStep((cur) => (cur > 0 ? ((cur - 1) as 0 | 1 | 2) : 0));
-            }}
-          >
-            Voltar etapa
-          </button>
-          {step < 2 ? (
-            <button type="button" className="btn btn--sm" disabled={saving} onClick={handleNext}>
-              {saving ? 'Salvando...' : step === 1 ? 'Salvar e ver link' : 'Continuar'}
-            </button>
-          ) : (
-            <button type="button" className="btn btn--outline btn--sm" onClick={() => setStep(0)}>
-              Editar informações
-            </button>
-          )}
-        </div>
-      </div>
+      </WizardShell>
 
       {showRotateConfirm && (
         <div
@@ -713,6 +735,6 @@ export function InviteEditorPanel({
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 }

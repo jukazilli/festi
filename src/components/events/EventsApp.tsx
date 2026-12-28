@@ -510,6 +510,28 @@ export function EventsApp() {
 
   // Dashboard limpo do evento (1 tarefa mental por tela, sem abas aninhadas)
   if (mode === 'dashboard' && selectedEvent) {
+    if (section === 'invite') {
+      return (
+        <>
+          <InviteEditorPanel
+            event={selectedEvent}
+            onUnauthorized={handleUnauthorized}
+            onToast={(msg) => {
+              if (msg.includes('Convite salvo')) setHasInvite(true);
+              showToast(msg);
+            }}
+            onBackToHub={() => setSection('hub')}
+            onOpenGuests={() => setSection('guests')}
+          />
+          {toast && (
+            <div className="toast" role="status" aria-live="polite">
+              {toast}
+            </div>
+          )}
+        </>
+      );
+    }
+
     if (section !== 'hub') {
       return (
         <section className="app-shell" aria-label="Gerenciar seção do evento">
@@ -524,18 +546,6 @@ export function EventsApp() {
               Voltar ao painel de {selectedEvent.title}
             </button>
           </div>
-
-          {section === 'invite' && (
-            <InviteEditorPanel
-              event={selectedEvent}
-              onUnauthorized={handleUnauthorized}
-              onToast={(msg) => {
-                if (msg.includes('Convite salvo')) setHasInvite(true);
-                showToast(msg);
-              }}
-              onOpenGuests={() => setSection('guests')}
-            />
-          )}
 
           {section === 'guests' && (
             <GuestListPanel

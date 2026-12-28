@@ -797,9 +797,12 @@ test.describe('Festi — Fatia 3 (Convites R08, RSVP público sem login, Convida
       });
     });
 
-    // 1. Host cria convite no wizard de 3 etapas escolhendo tema Fotográfico
+    // 1. Host cria convite no wizard limpo de 3 etapas (WizardShell no topo) escolhendo tema Fotográfico
     await page.goto(`/eventos?id=${evId}&tab=invite`);
-    await expect(page.getByRole('heading', { name: 'Convite digital' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Convite digital' })).toBeVisible();
+    await expect(page.locator('.wizard-foot')).toHaveCount(0);
+    await expect(page.locator('.mod-progress')).toHaveCount(0);
+    await expect(page.locator('.r10-wizard details')).toHaveCount(0);
     await page.getByLabel('Sua mensagem').fill('Venha comemorar com a gente!');
     await page.getByRole('button', { name: 'Continuar' }).click();
     await page.getByRole('button', { name: /Fotográfico/ }).click();
@@ -807,6 +810,9 @@ test.describe('Festi — Fatia 3 (Convites R08, RSVP público sem login, Convida
     await expect(page.getByLabel('Link público do convite')).toHaveValue(
       new RegExp(`/convite\\?t=${inviteToken}`),
     );
+    await expect(page.locator('.wizard-foot')).toHaveCount(0);
+    await expect(page.locator('.mod-progress')).toHaveCount(0);
+    await expect(page.locator('.r10-wizard details')).toHaveCount(0);
 
     // 2. Auditoria axe-core na aba de convite
     const invAxe = await new AxeBuilder({ page })
